@@ -13,7 +13,7 @@ import org.json.JSONObject;
 /** Handles notification buttons and keeps the ringing surface in sync. */
 public final class AlarmActionReceiver extends BroadcastReceiver {
     static final String ACTION_SNOOZE="app.tictic.clock.action.SNOOZE";
-    static final String ACTION_DISMISS="app.tictic.clock.action.DISMISS";
+    static final String ACTION_DISMISS_PRE="app.tictic.clock.action.DISMISS_PRE";
     static final String ACTION_DISABLE="app.tictic.clock.action.DISABLE";
     static final String ACTION_FINISH="app.tictic.clock.action.FINISH_RINGING_UI";
     private static final String SNOOZE_PREFIX="alarm_snooze_";
@@ -35,6 +35,7 @@ public final class AlarmActionReceiver extends BroadcastReceiver {
         if(ACTION_SNOOZE.equals(intent.getAction()))snooze(context,id);
         else if(ACTION_DISABLE.equals(intent.getAction()))disable(context,id);
         else if(ACTION_DISMISS.equals(intent.getAction()))dismiss(context,id);
+        else if(ACTION_DISMISS_PRE.equals(intent.getAction()))skipOccurrence(context,id);
     }
 
     static void snooze(Context c,long id){
@@ -58,7 +59,28 @@ public final class AlarmActionReceiver extends BroadcastReceiver {
         finishRingingUi(c,id);
     }
 
-    static void disable(Context c,long id){
+    static void skipOccurrence(Context c,long id){
+        JSONArray alarms=DataStore.array(c,"alarms");
+        JSONObject selected=null;
+        for(int i=0;i<alarms.length();i++){
+            JSONObject alarm=alarms.optJSONObject(i);
+            if(alarm==null||alarm.optLong("id")!=id)continue;
+            selected=alarm;
+            String today=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.getDefault()).format(new java.util.Date());
+            JSONArray skipped=alarm.optJSONArray("skipped"); if(skipped==null){skipped=new JSONArray();try{alarm.put("skipped",skipped);}catch(Exception ignored){}}
+            skipped.put(today);
+            try{alarms.put(i,alarm);}catch(Exception ignored){}
+        }
+        DataStore.putArray(c,"alarms",alarms);
+        clearSnooze(c,id);
+        AlarmScheduler.cancel(c,id);
+        if(selected!=null) AlarmScheduler.schedule(c,selected);
+        stopAndNotify(c,id);
+        PreAlarmReceiver.cancelNotification(c,id);
+        if(selected!=null) DataStore.log(c,"Alarm","Skipped occurrence",selected.optString("label","Alarm"));
+        WidgetEngine.refreshAll(c);
+        finishRingingUi(c,id);
+    }
         JSONArray alarms=DataStore.array(c,"alarms"),updated=new JSONArray();
         JSONObject selected=null;
         for(int i=0;i<alarms.length();i++){
