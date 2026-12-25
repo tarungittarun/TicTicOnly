@@ -14,7 +14,8 @@
         android:icon="@drawable/ic_app"
         android:roundIcon="@drawable/ic_app"
         android:theme="@style/TicTicTheme"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:hardwareAccelerated="true">
         <activity android:name=".WidgetCatalogActivity" android:exported="false" />
         <activity android:name=".WidgetConfigActivity" android:exported="true" android:theme="@style/TicTicWidgetStudioLightPopup"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter></activity>
         <activity android:name=".AlarmActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true" android:launchMode="singleTop" />
