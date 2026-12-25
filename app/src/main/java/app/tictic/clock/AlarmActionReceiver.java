@@ -13,6 +13,7 @@ import org.json.JSONObject;
 /** Handles notification buttons and keeps the ringing surface in sync. */
 public final class AlarmActionReceiver extends BroadcastReceiver {
     static final String ACTION_SNOOZE="app.tictic.clock.action.SNOOZE";
+    static final String ACTION_DISMISS="app.tictic.clock.action.DISMISS";
     static final String ACTION_DISMISS_PRE="app.tictic.clock.action.DISMISS_PRE";
     static final String ACTION_DISABLE="app.tictic.clock.action.DISABLE";
     static final String ACTION_FINISH="app.tictic.clock.action.FINISH_RINGING_UI";
@@ -81,6 +82,8 @@ public final class AlarmActionReceiver extends BroadcastReceiver {
         WidgetEngine.refreshAll(c);
         finishRingingUi(c,id);
     }
+
+    static void disable(Context c,long id){
         JSONArray alarms=DataStore.array(c,"alarms"),updated=new JSONArray();
         JSONObject selected=null;
         for(int i=0;i<alarms.length();i++){
@@ -105,7 +108,6 @@ public final class AlarmActionReceiver extends BroadcastReceiver {
     }
 
     private static void finishRingingUi(Context c,long id){
-        Intent done=new Intent(ACTION_FINISH).setPackage(c.getPackageName()).putExtra("alarm_id",id);
-        c.sendBroadcast(done);
+        try{c.sendBroadcast(new Intent(ACTION_FINISH).putExtra("alarm_id",id).setPackage(c.getPackageName()));}catch(Exception ignored){}
     }
 }
