@@ -36,7 +36,7 @@ public final class PreAlarmReceiver extends BroadcastReceiver {
         String label=alarm.optString("label","Alarm");String time=DataStore.formatTime(c,alarm.optInt("hour",7),alarm.optInt("minute",0));
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,channel):new Notification.Builder(c);
         b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("Reminder · "+label).setContentText("Alarm at "+time+" · in "+minutes+(minutes==1?" minute":" minutes")).setCategory(Notification.CATEGORY_REMINDER).setPriority(Notification.PRIORITY_HIGH).setVisibility(Notification.VISIBILITY_PUBLIC).setAutoCancel(true).setContentIntent(content);
-        b.addAction(android.R.drawable.ic_menu_close_clear_cancel,"Turn off alarm",AlarmActionReceiver.pending(c,AlarmActionReceiver.ACTION_DISABLE,id,3));
+        b.addAction(android.R.drawable.ic_menu_close_clear_cancel,"Dismiss",AlarmActionReceiver.pending(c,AlarmActionReceiver.ACTION_DISMISS,id,3));
         if(Build.VERSION.SDK_INT<26){if(sound!=null)b.setSound(sound,new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());if(vibrate)b.setVibrate(new long[]{0,140});}
         manager.notify(notificationId(id),b.build());DataStore.log(c,"Alarm","Pre-alarm reminder posted",label+" · "+time+" · "+minutes+" minutes before (Android may still suppress it)");
     }
