@@ -73,10 +73,15 @@ final class DataStore {
             if(candidate.getTimeInMillis()<=from) candidate.add(Calendar.DAY_OF_YEAR,1);
             return candidate.getTimeInMillis();
         }
-        for(int add=0;add<8;add++) {
+        for(int add=0;add<15;add++) {
             Calendar candidate=(Calendar)now.clone(); candidate.add(Calendar.DAY_OF_YEAR,add); candidate.set(Calendar.HOUR_OF_DAY,hr); candidate.set(Calendar.MINUTE,mn); candidate.set(Calendar.SECOND,0); candidate.set(Calendar.MILLISECOND,0);
             int bit=candidate.get(Calendar.DAY_OF_WEEK)-Calendar.SUNDAY;
-            if((days & (1<<bit))!=0 && candidate.getTimeInMillis()>from) return candidate.getTimeInMillis();
+            if((days & (1<<bit))!=0 && candidate.getTimeInMillis()>from) {
+                String key=new SimpleDateFormat("yyyy-MM-dd",Locale.getDefault()).format(candidate.getTime());
+                JSONArray skipped=alarm.optJSONArray("skipped"); boolean isSkipped=false;
+                if(skipped!=null) for(int s=0;s<skipped.length();s++) if(key.equals(skipped.optString(s))) {isSkipped=true;break;}
+                if(!isSkipped) return candidate.getTimeInMillis();
+            }
         }
         return from+86400000L;
     }
