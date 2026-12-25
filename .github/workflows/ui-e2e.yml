@@ -1,6 +1,8 @@
 name: Android UI E2E and Report
 
 on:
+  push:
+    branches: [master]
   workflow_dispatch:
 
 jobs:
