@@ -22,11 +22,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/gradle-build-action@v3
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
       - name: Run unit tests
-        run: ./gradlew test --offline
+        run: ./gradlew test
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug --offline
+        run: ./gradlew assembleDebug
