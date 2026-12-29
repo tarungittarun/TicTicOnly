@@ -2,12 +2,10 @@ name: Android UI E2E and PDF Report
 
 on:
   workflow_dispatch:
-  push:
-    branches: [master]
-#  pull_request:
-#    branches: [master, main]
-#  schedule:
-#    - cron: '0 2 * * 1'
+  pull_request:
+    branches: [master, main, Gemini]
+  schedule:
+    - cron: '0 2 * * 1'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -18,9 +16,23 @@ jobs:
     name: Contracts, Unit Tests & Debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      app_version: ${{ steps.ver.outputs.app_version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Extract app version & verify sync
+        id: ver
+        run: |
+          APP_VERSION=$(grep -oE "versionName[[:space:]]+['\"][^'\"]+['\"]" app/build.gradle | head -n1 | sed -E "s/.*['\"]([^'\"]+)['\"].*/\1/")
+          echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "APP_VERSION=${APP_VERSION}" >> "$GITHUB_ENV"
+          echo "Testing TicTic v${APP_VERSION}"
+          if ! grep -q "version ${APP_VERSION}" app/src/main/java/app/tictic/clock/MainActivity.java; then
+            echo "::error::Version mismatch! app/build.gradle has ${APP_VERSION} but app/src/main/java/app/tictic/clock/MainActivity.java does not match."
+            exit 1
+          fi
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -50,7 +62,7 @@ jobs:
       - name: Upload debug APK for E2E job
         uses: actions/upload-artifact@v4
         with:
-          name: tictic-debug-apk
+          name: tictic-debug-apk-v${{ env.APP_VERSION }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
@@ -60,6 +72,8 @@ jobs:
     needs: contracts-and-build
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      APP_VERSION: ${{ needs.contracts-and-build.outputs.app_version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -67,7 +81,7 @@ jobs:
       - name: Download debug APK
         uses: actions/download-artifact@v4
         with:
-          name: tictic-debug-apk
+          name: tictic-debug-apk-v${{ env.APP_VERSION }}
           path: apk/
 
       - name: Enable KVM hardware acceleration
@@ -120,15 +134,15 @@ jobs:
             --junit artifacts/e2e/junit.xml \
             --screenshots artifacts/e2e/screenshots \
             --logcat artifacts/e2e/logcat.txt \
-            --output artifacts/e2e/TicTicOnly-E2E-Report.pdf
+            --output "artifacts/e2e/TicTicOnly-v${APP_VERSION}-E2E-Report.pdf"
 
       - name: Upload E2E PDF report, JUnit XML, logs & screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tictic-e2e-pdf-report
+          name: tictic-e2e-pdf-report-v${{ env.APP_VERSION }}
           path: |
-            artifacts/e2e/TicTicOnly-E2E-Report.pdf
+            artifacts/e2e/TicTicOnly-v${{ env.APP_VERSION }}-E2E-Report.pdf
             artifacts/e2e/junit.xml
             artifacts/e2e/results.json
             artifacts/e2e/logcat.txt
