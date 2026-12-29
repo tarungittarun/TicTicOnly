@@ -92,7 +92,7 @@ final class WidgetEngine {
     private static void applyPerWidgetStyle(Context c,RemoteViews v,int id,String layout,PreviewStyle preview,int width,int height){
         String p="widget_"+id+"_";android.content.SharedPreferences prefs=DataStore.prefs(c);
         boolean configured=preview!=null||prefs.getBoolean(p+"configured",false);
-        boolean dark=layout.equals("widget_bedside")||layout.equals("widget_mono")||layout.equals("widget_aurora")||layout.equals("widget_prism")||layout.equals("widget_flip")||layout.equals("widget_command")||layout.equals("widget_halo");
+        boolean dark=WidgetArtRenderer.isDarkArt(layout);
         int color=layout.equals("widget_prism")?0xff39e6e8:layout.equals("widget_halo")?0xffe8fcff:layout.equals("widget_clock")?0xfff7f2ff:(dark?Color.WHITE:0xff183a34);
         if(configured)color=preview!=null?preview.textColor:prefs.getInt(p+"text_color",color);
         boolean wallpaperPalette=preview!=null?preview.wallpaperColors:prefs.getBoolean(p+"wallpaper_colors",false);
@@ -108,7 +108,7 @@ final class WidgetEngine {
         int priority=configured?(preview!=null?preview.layoutPriority:prefs.getInt(p+"layout_priority",0)):0;
         float timeSize=size,dateSize=Math.max(11,size*.31f),alarmSize=Math.max(11,size*.32f),contextSize=Math.max(10,size*.27f);
         if(priority==1)timeSize=size*1.16f;else if(priority==2)dateSize=Math.max(17,size*.46f);else if(priority==3)alarmSize=Math.max(16,size*.42f);else if(priority==4)contextSize=Math.max(13,size*.36f);
-        for(int view:TEXT_IDS){v.setTextColor(view,color);if(configured){if(isTimeId(view))v.setTextViewTextSize(view,TypedValue.COMPLEX_UNIT_SP,timeSize);else if(view==R.id.widget_date)v.setTextViewTextSize(view,TypedValue.COMPLEX_UNIT_SP,dateSize);else if(view==R.id.widget_alarm)v.setTextViewTextSize(view,TypedValue.COMPLEX_UNIT_SP,alarmSize);else if(view==R.id.widget_secondary||view==R.id.widget_caption)v.setTextViewTextSize(view,TypedValue.COMPLEX_UNIT_SP,contextSize);}}
+        int artAccent=WidgetArtRenderer.accentFor(layout);for(int view:TEXT_IDS){int ink=(!configured&&view==R.id.widget_caption)?artAccent:color;v.setTextColor(view,ink);if(configured){if(isTimeId(view))v.setTextViewTextSize(view,TypedValue.COMPLEX_UNIT_SP,timeSize);else if(view==R.id.widget_date)v.setTextViewTextSize(view,TypedValue.COMPLEX_UNIT_SP,dateSize);else if(view==R.id.widget_alarm)v.setTextViewTextSize(view,TypedValue.COMPLEX_UNIT_SP,alarmSize);else if(view==R.id.widget_secondary||view==R.id.widget_caption)v.setTextViewTextSize(view,TypedValue.COMPLEX_UNIT_SP,contextSize);}}
         int alignment=configured?(preview!=null?preview.alignment:prefs.getInt(p+"alignment",-1)):-1;
         if(alignment>=0){int gravity=alignment==0?Gravity.CENTER:alignment==1?Gravity.START|Gravity.CENTER_VERTICAL:Gravity.END|Gravity.CENTER_VERTICAL;for(int view:TEXT_IDS)v.setInt(view,"setGravity",gravity);}
         int density=configured?(preview!=null?preview.layoutDensity:prefs.getInt(p+"layout_density",1)):1;
@@ -127,9 +127,20 @@ final class WidgetEngine {
             int shineAlpha=Math.round(glassFinish*.78f);
             v.setInt(R.id.widget_root,"setBackgroundColor",Color.TRANSPARENT);
             if(layout.equals("widget_prism")||layout.equals("widget_flip")||layout.equals("widget_command")||layout.equals("widget_halo")){int bezel=layout.equals("widget_prism")?R.drawable.widget_bezel_prism:layout.equals("widget_flip")?R.drawable.widget_bezel_flip:layout.equals("widget_command")?R.drawable.widget_bezel_command:R.drawable.widget_bezel_halo;v.setImageViewResource(R.id.widget_bezel,bezel);v.setViewVisibility(R.id.widget_bezel,treatment==0?View.VISIBLE:View.GONE);}
-            v.setImageViewResource(R.id.widget_panel,panelDrawable(layout,treatment));v.setInt(R.id.widget_panel,"setColorFilter",fill);v.setViewVisibility(R.id.widget_panel,showFill?View.VISIBLE:View.GONE);
+            if(treatment==0&&showFill){
+                v.setInt(R.id.widget_panel,"setColorFilter",Color.TRANSPARENT);
+                v.setImageViewBitmap(R.id.widget_panel,WidgetArtRenderer.renderBackdrop(c,layout,dp(c,Math.max(180,width)),dp(c,Math.max(96,height)),back,fillAlpha,dayProgress()));
+                v.setViewVisibility(R.id.widget_panel,View.VISIBLE);
+            }else{
+                v.setImageViewResource(R.id.widget_panel,panelDrawable(layout,treatment));v.setInt(R.id.widget_panel,"setColorFilter",fill);v.setViewVisibility(R.id.widget_panel,showFill?View.VISIBLE:View.GONE);
+            }
             v.setImageViewResource(R.id.widget_panel_gloss,R.drawable.widget_panel_gloss);v.setInt(R.id.widget_panel_gloss,"setColorFilter",(shineAlpha<<24)|(GlassPreset.glow(glassPreset)&0x00ffffff));v.setViewVisibility(R.id.widget_panel_gloss,treatment==4&&showFill&&shineAlpha>0?View.VISIBLE:View.GONE);
             v.setImageViewResource(R.id.widget_panel_edge,outlineDrawable(treatment));v.setInt(R.id.widget_panel_edge,"setColorFilter",edge?0x88ffffff:Color.TRANSPARENT);v.setViewVisibility(R.id.widget_panel_edge,edge?View.VISIBLE:View.GONE);
+        }else if(!layout.equals("widget_clock")){
+            v.setInt(R.id.widget_root,"setBackgroundColor",Color.TRANSPARENT);
+            v.setInt(R.id.widget_panel,"setColorFilter",Color.TRANSPARENT);
+            v.setImageViewBitmap(R.id.widget_panel,WidgetArtRenderer.renderBackdrop(c,layout,dp(c,Math.max(180,width)),dp(c,Math.max(96,height)),0,255,dayProgress()));
+            v.setViewVisibility(R.id.widget_panel,View.VISIBLE);
         }
     }
     private static int dp(Context c,int value){return (int)(value*c.getResources().getDisplayMetrics().density+.5f);}
@@ -172,7 +183,7 @@ final class WidgetEngine {
     static int defaultAlarmDetail(Context c,int id){return defaultAlarmDetail(designName(c,id));}
     static int defaultAlarmDetail(String n){return n.equals("widget_alarm")||n.equals("widget_quiet")?0:1;}
     static boolean defaultTransparent(Context c,int id){return designName(c,id).equals("widget_clock");}
-    static int defaultTextColor(Context c,int id){String n=designName(c,id);return n.equals("widget_prism")?0xff39e6e8:n.equals("widget_halo")?0xffe8fcff:n.equals("widget_clock")?0xfff7f2ff:(n.equals("widget_bedside")||n.equals("widget_mono")||n.equals("widget_aurora")||n.equals("widget_flip")||n.equals("widget_command")?Color.WHITE:0xff183a34);}
+    static int defaultTextColor(Context c,int id){String n=designName(c,id);return n.equals("widget_prism")?0xff39e6e8:n.equals("widget_halo")?0xffe8fcff:n.equals("widget_clock")?0xfff7f2ff:(WidgetArtRenderer.isDarkArt(n)?Color.WHITE:0xff183a34);}
     static int defaultBackground(Context c,int id){return defaultBackgroundName(designName(c,id));}
     private static int defaultBackgroundName(String n){switch(n){case "widget_clock":return 0xff193d38;case "widget_date":return 0xfffff1c7;case "widget_alarm":return 0xfff6e9c9;case "widget_analog":return 0xffddefe8;case "widget_world":return 0xffdde7f7;case "widget_timeline":return 0xffddf1e9;case "widget_focus":return 0xffe7e2fa;case "widget_timer":return 0xffdcebf8;case "widget_stopwatch":return 0xffe6e9ed;case "widget_bedside":return 0xff263b38;case "widget_mono":return 0xff22282f;case "widget_calendar":return 0xfff2eee2;case "widget_coral":return 0xfff5ddd8;case "widget_sky":return 0xffddebf8;case "widget_lavender":return 0xffe9e1f4;case "widget_stacked":return 0xfff7ebcb;case "widget_orbit":return 0xffd9ecec;case "widget_routine":return 0xffe2efe2;case "widget_aurora":return 0xff1d2b39;case "widget_prism":return 0xff101920;case "widget_flip":return 0xff172334;case "widget_command":return 0xff152624;case "widget_halo":return 0xff12303a;default:return 0xffe8ece7;}}
     private static String secondary(Context c,String layout){switch(layout){case "widget_clock":return "NEXT  ·  "+nextAlarmDetail(c);case "widget_date":return "TODAY  ·  "+new SimpleDateFormat("EEEE",Locale.getDefault()).format(new Date());case "widget_alarm":return nextAlarmDetail(c);case "widget_analog":return "SECONDS HAND  ·  NEXT "+nextAlarmDetail(c);case "widget_world":return "LONDON  ·  "+zoneTime("Europe/London",c);case "widget_timeline":return "DAY ARC  ·  "+dayProgress()+"%";case "widget_orbit":return "ORBIT COMPLETED  ·  "+dayProgress()+"%";case "widget_focus":return "FOCUS  ·  OPEN TIMER";case "widget_timer":return "PRESETS   1  ·  5  ·  10  ·  25 MIN";case "widget_stopwatch":return "LAPS RECORDED  ·  "+DataStore.array(c,"laps").length();case "widget_bedside":return "WAKE  ·  "+nextAlarmDetail(c);case "widget_mono":return "HH:MM:SS   /   LOCAL";case "widget_calendar":return new SimpleDateFormat("'WEEK' w  ·  yyyy",Locale.getDefault()).format(new Date());case "widget_coral":return "UP NEXT  ·  "+nextAlarmDetail(c);case "widget_sky":return "LOCAL ZONE  ·  "+TimeZone.getDefault().getID().replace('_',' ');case "widget_lavender":return new SimpleDateFormat("EEEE, d MMMM",Locale.getDefault()).format(new Date()).toUpperCase(Locale.getDefault());case "widget_stacked":return "NEXT  ·  "+nextAlarmDetail(c);case "widget_routine":return nextRoutine(c);case "widget_aurora":return "QUIET HOURS  ·  ALARM READY";case "widget_quiet":return new SimpleDateFormat("EEE",Locale.getDefault()).format(new Date())+"  ·  "+nextAlarmDetail(c);case "widget_prism":return new SimpleDateFormat("EEE",Locale.getDefault()).format(new Date()).toUpperCase(Locale.getDefault())+"  ·  LOCAL";case "widget_flip":return "FOLIO · LIVE LOCAL TIME";case "widget_command":return "SMART · TAP A SHORTCUT";case "widget_halo":return "TODAY · "+dayProgress()+"% COMPLETE";default:return "LOCAL TIME";}}
