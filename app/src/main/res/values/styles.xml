@@ -1,14 +1,15 @@
 <resources>
     <style name="TicTicTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:fontFamily">sans</item>
-        <item name="android:statusBarColor">#F5F7FA</item>
-        <item name="android:navigationBarColor">#F5F7FA</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:statusBarColor">#EDF2EF</item>
+        <item name="android:navigationBarColor">#EDF2EF</item>
         <item name="android:colorAccent">#3F7C73</item>
+        <item name="android:colorControlActivated">#3F7C73</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowBackground">#F5F7FA</item>
+        <item name="android:windowBackground">#EDF2EF</item>
     </style>
     <style name="TicTicDarkTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:fontFamily">sans</item>
+        <item name="android:fontFamily">sans-serif</item>
         <item name="android:statusBarColor">#0C1514</item>
         <item name="android:navigationBarColor">#0C1514</item>
         <item name="android:colorAccent">#64CDB1</item>
