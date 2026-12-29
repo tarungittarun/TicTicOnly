@@ -76,7 +76,7 @@ final class GelMotion {
                 return true;
             }
             if(action==MotionEvent.ACTION_MOVE&&tracking[0]){
-                boolean within=Math.abs(event.getX()-down[0])<=touchSlop*1.5f&&Math.abs(event.getY()-down[1])<=touchSlop*1.5f&&event.getX()>=0f&&event.getX()<=target.getWidth()&&event.getY()>=0f&&event.getY()<=target.getHeight();
+                boolean within=Math.abs(event.getX()-down[0])<=touchSlop&&Math.abs(event.getY()-down[1])<=touchSlop&&event.getX()>=0f&&event.getX()<=target.getWidth()&&event.getY()>=0f&&event.getY()<=target.getHeight();
                 if(!within){tracking[0]=false;target.setPressed(false);release(target,mode,reduced);}
                 return true;
             }

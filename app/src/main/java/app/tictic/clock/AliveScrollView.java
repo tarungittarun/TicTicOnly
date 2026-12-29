@@ -1,17 +1,22 @@
 package app.tictic.clock;
 
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.os.Build;
+import android.provider.Settings;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.widget.ScrollView;
 
-/** Adds a restrained elastic pull at the edges and a short stretch impulse during scrolling. */
+/** Adds a restrained elastic pull at the edges and a subtle, jitter-free impulse during scrolling. */
 final class AliveScrollView extends ScrollView {
-    private float density,lastFingerY,edgePull;
+    private float density,lastFingerY,startX,startY,edgePull;
+    private int touchSlop;
     private boolean dragging,edgeDragging;
     private final Runnable settleScroll=()->settle(false);
 
@@ -21,14 +26,36 @@ final class AliveScrollView extends ScrollView {
 
     private void init(Context context){
         density=context.getResources().getDisplayMetrics().density;
+        touchSlop=ViewConfiguration.get(context).getScaledTouchSlop();
         setOverScrollMode(View.OVER_SCROLL_NEVER);
         setFillViewport(true);
         setClipChildren(true);
         setClipToPadding(false);
     }
 
+    private boolean reducedMotion(){
+        Context c=getContext();
+        if(DataStore.prefs(c).getBoolean("app_reduce_motion",false))return true;
+        try{
+            if(Build.VERSION.SDK_INT>=26&&!ValueAnimator.areAnimatorsEnabled())return true;
+            return Settings.Global.getFloat(c.getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1f)<=0f;
+        }catch(RuntimeException ignored){return false;}
+    }
+
     @Override public boolean onInterceptTouchEvent(MotionEvent event){
-        if(event.getActionMasked()==MotionEvent.ACTION_DOWN){lastFingerY=event.getY();dragging=false;edgePull=0f;}
+        int action=event.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN){
+            startX=event.getX();
+            startY=event.getY();
+            lastFingerY=startY;
+            dragging=false;
+            edgePull=0f;
+        }else if(action==MotionEvent.ACTION_MOVE){
+            float dx=Math.abs(event.getX()-startX);
+            float dy=Math.abs(event.getY()-startY);
+            // Let horizontal carousels and SeekBars own horizontal gestures cleanly.
+            if(dx>touchSlop&&dx>dy*1.15f)return false;
+        }
         boolean intercept=super.onInterceptTouchEvent(event);
         if(intercept)dragging=true;
         return intercept;
@@ -40,14 +67,18 @@ final class AliveScrollView extends ScrollView {
     @SuppressLint("ClickableViewAccessibility")
     @Override public boolean onTouchEvent(MotionEvent event){
         int action=event.getActionMasked();
-        if(action==MotionEvent.ACTION_DOWN){lastFingerY=event.getY();dragging=true;edgePull=0f;}
-        else if(action==MotionEvent.ACTION_MOVE&&dragging){
+        if(action==MotionEvent.ACTION_DOWN){
+            lastFingerY=event.getY();
+            dragging=true;
+            edgePull=0f;
+        }else if(action==MotionEvent.ACTION_MOVE&&dragging){
             float fingerDelta=event.getY()-lastFingerY;
             lastFingerY=event.getY();
             View content=getChildAt(0);
-            if(content!=null){
+            if(content!=null&&!reducedMotion()){
+                int viewportHeight=Math.max(1,getHeight()-getPaddingTop()-getPaddingBottom());
                 boolean atTop=getScrollY()<=0;
-                boolean atBottom=getScrollY()+getHeight()>=content.getHeight()-1;
+                boolean atBottom=getScrollY()+viewportHeight>=content.getHeight()-1;
                 if((atTop&&fingerDelta>0f)||(atBottom&&fingerDelta<0f)){
                     edgeDragging=true;
                     edgePull=Math.max(-dp(22),Math.min(dp(22),edgePull+fingerDelta*.22f));
@@ -63,9 +94,11 @@ final class AliveScrollView extends ScrollView {
             }
         }else if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
             dragging=false;
-            edgeDragging=false;
-            edgePull=0f;
-            settle(true);
+            if(edgeDragging||edgePull!=0f){
+                edgeDragging=false;
+                edgePull=0f;
+                settle(true);
+            }
         }
         return super.onTouchEvent(event);
     }
@@ -73,12 +106,13 @@ final class AliveScrollView extends ScrollView {
     @Override protected void onScrollChanged(int x,int y,int oldX,int oldY){
         super.onScrollChanged(x,y,oldX,oldY);
         View content=getChildAt(0);
-        if(content==null||edgeDragging||y==oldY)return;
+        if(content==null||edgeDragging||y==oldY||reducedMotion())return;
         content.removeCallbacks(settleScroll);
-        content.setPivotY(y>oldY?content.getHeight():0f);
-        float impulse=Math.min(.014f,Math.abs(y-oldY)*.00032f);
+        // Anchor subtle impulse at viewport center so tall pages never jump or jitter mid-scroll.
+        content.setPivotY(Math.max(0f,Math.min(content.getHeight(),y+getHeight()*.5f)));
+        float impulse=Math.min(.004f,Math.abs(y-oldY)*.00012f);
         content.setScaleY(1f+impulse);
-        content.postDelayed(settleScroll,88);
+        content.postDelayed(settleScroll,72);
     }
 
     private int dp(float value){return (int)(value*density+.5f);}
@@ -88,7 +122,7 @@ final class AliveScrollView extends ScrollView {
         content.removeCallbacks(settleScroll);
         content.animate().cancel();
         content.animate().translationY(0f).scaleY(1f)
-                .setDuration(spring?360:180)
+                .setDuration(spring?320:140)
                 .setInterpolator(spring?new OvershootInterpolator(.72f):new DecelerateInterpolator(1.3f))
                 .withEndAction(()->content.setLayerType(View.LAYER_TYPE_NONE,null)).start();
     }
