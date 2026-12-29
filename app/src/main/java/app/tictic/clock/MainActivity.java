@@ -24,17 +24,17 @@ import java.util.Date;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private int tab=0; private boolean settings=false; private int settingsGroup=0; private boolean exactAccess; private boolean hasRendered; private boolean renderedDark; private int renderedAccent; private LinearLayout root, body, header; private ScrollView settingsScrollView; private int settingsScrollY; private TextView clockLive,dateLive,greetingLive,timerLive,stopwatchLive; private AnalogClockView analogFace; private Handler handler=new Handler();
+    private int tab=0; private int reminderSubTab=0; private int timerSubTab=0; private boolean settings=false; private int settingsGroup=0; private boolean exactAccess; private boolean hasRendered; private boolean renderedDark; private int renderedAccent; private LinearLayout root, body, header; private ScrollView settingsScrollView; private int settingsScrollY; private TextView clockLive,dateLive,greetingLive,timerLive,stopwatchLive; private AnalogClockView analogFace; private Handler handler=new Handler();
     private String editorSoundValue="",editorReminderSoundValue="ping",editorCustomReminderUri=""; private TextView editorSoundLabel,editorReminderSoundLabel,editorCustomReminderLabel,defaultReminderToneLabel; private static final String[] REMINDER_TONE_NAMES={"Use settings default","System notification","TicTic Ping","Daybreak Bell","Golden Hour","Pulse","Silent","Choose phone tone…"}; private static final String[] REMINDER_TONE_VALUES={"default","notification","ping","dawn","golden","pulse","silent","custom"}; private static final int[] REMINDER_RING_SECONDS={1,3,5,10,15,30}; private static final String[] REMINDER_RING_LABELS={"1 second","3 seconds","5 seconds","10 seconds","15 seconds","30 seconds"};private JSONObject pendingAlarmSave;private boolean pendingAlarmEdit;private Dialog pendingAlarmEditor;private boolean exactSettingsAfterFullScreen;private static final int REQUEST_ALARM_NOTIFICATIONS=73,REQUEST_REMINDER_NOTIFICATIONS=74;
-    private long usageLastTick,pendingUsageMs,pendingClockMs; private boolean usageResumed; private int activityRangeDays=7; private int activityHistoryLimit=20; private boolean powerReceiverRegistered; private final BroadcastReceiver powerModeReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){WidgetEngine.refreshForPowerSaverChange(context);handler.removeCallbacks(ticker);updateLive();handler.post(ticker);}}; private int accent, bg, surface, text, muted, border; private final String[] tabs={"Clock","Reminders","Timer","Stopwatch","Routines","Usage"}; private final TonePreview tonePreview=new TonePreview();
+    private long usageLastTick,pendingUsageMs,pendingClockMs; private boolean usageResumed; private int activityRangeDays=7; private int activityHistoryLimit=20; private boolean powerReceiverRegistered; private final BroadcastReceiver powerModeReceiver=new BroadcastReceiver(){@Override public void onReceive(Context context,Intent intent){WidgetEngine.refreshForPowerSaverChange(context);handler.removeCallbacks(ticker);updateLive();handler.post(ticker);}}; private int accent, bg, surface, text, muted, border; private final String[] tabs={"Clock","Reminders","Timer","Usage"}; private final TonePreview tonePreview=new TonePreview();
     private final java.util.ArrayList<WorldClockTile> worldTiles=new java.util.ArrayList<>(); private static class WorldClockTile { String zone; TextView time; WorldClockTile(String z,TextView t){zone=z;time=t;} } private Runnable ticker=new Runnable(){@Override public void run(){updateLive();handler.postDelayed(this,nextTickDelay());}};
-    @Override public void onCreate(Bundle state){super.onCreate(state);DataStore.migrateReminderDefaults(this);DataStore.migrateRingingControls(this);UsageTracker.purgeLegacyBatterySnapshots(this);if(state!=null){tab=state.getInt("tab",0);settings=state.getBoolean("settings",false);settingsGroup=state.getInt("settingsGroup",0);activityRangeDays=state.getInt("activityRangeDays",7);activityHistoryLimit=state.getInt("activityHistoryLimit",20);}else{applyRoute(getIntent());recordWidgetOpen(getIntent());}applyPalette();render();exactAccess=AlarmScheduler.canExact(this);root.post(()->{AlarmScheduler.rescheduleAll(this);ReminderScheduler.rescheduleAll(this);RoutineReceiver.scheduleAll(this);});}
-    @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putInt("tab",tab);out.putBoolean("settings",settings);out.putInt("settingsGroup",settingsGroup);out.putInt("activityRangeDays",activityRangeDays);out.putInt("activityHistoryLimit",activityHistoryLimit);}
+    @Override public void onCreate(Bundle state){super.onCreate(state);DataStore.migrateReminderDefaults(this);DataStore.migrateRingingControls(this);UsageTracker.purgeLegacyBatterySnapshots(this);if(state!=null){tab=state.getInt("tab",0);reminderSubTab=state.getInt("reminderSubTab",0);timerSubTab=state.getInt("timerSubTab",0);settings=state.getBoolean("settings",false);settingsGroup=state.getInt("settingsGroup",0);activityRangeDays=state.getInt("activityRangeDays",7);activityHistoryLimit=state.getInt("activityHistoryLimit",20);}else{applyRoute(getIntent());recordWidgetOpen(getIntent());}applyPalette();render();exactAccess=AlarmScheduler.canExact(this);root.post(()->{AlarmScheduler.rescheduleAll(this);ReminderScheduler.rescheduleAll(this);RoutineReceiver.scheduleAll(this);});}
+    @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putInt("tab",tab);out.putInt("reminderSubTab",reminderSubTab);out.putInt("timerSubTab",timerSubTab);out.putBoolean("settings",settings);out.putInt("settingsGroup",settingsGroup);out.putInt("activityRangeDays",activityRangeDays);out.putInt("activityHistoryLimit",activityHistoryLimit);}
     private void applySystemBarInsets(View target){if(target==null)return;final int baseL=target.getPaddingLeft(),baseT=target.getPaddingTop(),baseR=target.getPaddingRight(),baseB=target.getPaddingBottom();target.setOnApplyWindowInsetsListener((v,insets)->{int l=0,t=0,r=0,b=0;if(Build.VERSION.SDK_INT>=30){android.graphics.Insets sys=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());l=sys.left;t=sys.top;r=sys.right;b=sys.bottom;}else{l=insets.getSystemWindowInsetLeft();t=insets.getSystemWindowInsetTop();r=insets.getSystemWindowInsetRight();b=insets.getSystemWindowInsetBottom();}v.setPadding(baseL+l,baseT+t,baseR+r,baseB+b);return insets;});target.requestApplyInsets();}
     private CheckBox dayToggle(String letter,boolean checked){CheckBox cb=new CheckBox(this);cb.setButtonDrawable(null);cb.setText(letter);cb.setTextSize(13);cb.setTypeface(appTypeface(),Typeface.BOLD);cb.setGravity(Gravity.CENTER);cb.setPadding(0,0,0,0);cb.setMinWidth(dp(38));cb.setMinHeight(dp(40));Runnable style=()->{boolean on=cb.isChecked();android.graphics.drawable.Drawable d=shape(on?accent:(DataStore.dark(this)?0xff202f2b:0xfff1f5f3),14);if(!on&&d instanceof GradientDrawable)((GradientDrawable)d).setStroke(dp(1),border);cb.setBackground(d);cb.setTextColor(on?Color.WHITE:text);};cb.setChecked(checked);style.run();cb.setOnCheckedChangeListener((b,on)->style.run());return cb;}
     private void setEnabledTree(View view,boolean enabled){if(view==null)return;view.setEnabled(enabled);if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;for(int i=0;i<group.getChildCount();i++)setEnabledTree(group.getChildAt(i),enabled);}}
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);applyRoute(intent);recordWidgetOpen(intent);render();}
-    private void applyRoute(Intent intent){if(intent==null)return;String target=intent.getStringExtra("tab");if("alarms".equals(target)||"clock".equals(target))tab=0;else if("reminders".equals(target))tab=1;else if("timer".equals(target))tab=2;else if("stopwatch".equals(target))tab=3;else if("routines".equals(target))tab=4;else if("log".equals(target)||"usage".equals(target)){tab=5;activityHistoryLimit=20;}}
+    private void applyRoute(Intent intent){if(intent==null)return;String target=intent.getStringExtra("tab");if("alarms".equals(target)||"clock".equals(target))tab=0;else if("reminders".equals(target)){tab=1;reminderSubTab=0;}else if("routines".equals(target)){tab=1;reminderSubTab=1;}else if("timer".equals(target)){tab=2;timerSubTab=0;}else if("stopwatch".equals(target)){tab=2;timerSubTab=1;}else if("log".equals(target)||"usage".equals(target)){tab=3;activityHistoryLimit=20;}}
     private void recordWidgetOpen(Intent intent){if(intent==null||!intent.hasExtra("tictic_widget_id"))return;int widgetId=intent.getIntExtra("tictic_widget_id",-1);String design=intent.getStringExtra("tictic_widget_design");if(widgetId>=0)DataStore.log(this,"Widget","Opened "+(design==null?"widget":design),"Home-screen widget #"+widgetId);}
     @Override protected void onResume(){super.onResume();if(exactSettingsAfterFullScreen){exactSettingsAfterFullScreen=false;new Handler().postDelayed(this::openExactAlarmSettings,350);}if(!powerReceiverRegistered){IntentFilter powerFilter=new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);if(Build.VERSION.SDK_INT>=33)registerReceiver(powerModeReceiver,powerFilter,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(powerModeReceiver,powerFilter);powerReceiverRegistered=true;}usageResumed=true;usageLastTick=SystemClock.elapsedRealtime();WidgetEngine.refreshForPowerSaverChange(this);boolean appearanceChanged=renderedDark!=DataStore.dark(this)||renderedAccent!=DataStore.accent(this);applyPalette();boolean exactNow=AlarmScheduler.canExact(this);if(exactNow!=exactAccess){exactAccess=exactNow;AlarmScheduler.rescheduleAll(this);ReminderScheduler.rescheduleAll(this);RoutineReceiver.scheduleAll(this);}handler.removeCallbacks(ticker);handler.post(ticker);if(appearanceChanged&&root!=null)render();else updateLive();}
     @Override protected void onPause(){tonePreview.stop();recordUsageTick();usageResumed=false;flushUsageTime();handler.removeCallbacks(ticker);if(powerReceiverRegistered){unregisterReceiver(powerModeReceiver);powerReceiverRegistered=false;}super.onPause();}
@@ -70,8 +70,9 @@ public class MainActivity extends Activity {
     private int cardFillForElevation(int level){if(level<=0)return bg;if(level==1)return surface;return DataStore.dark(this)?blendColor(surface,Color.WHITE,.18f):Color.WHITE;}
     private LinearLayout card(){LinearLayout c=vbox();int density=DataStore.prefs(this).getInt("app_layout_density",1);int horizontal=density==0?13:density==2?22:18,vertical=density==0?11:density==2?20:16;c.setPadding(dp(horizontal),dp(vertical),dp(horizontal),dp(vertical));int elevation=DataStore.prefs(this).getInt("app_card_elevation",1);int cardColor=glassEnabled()?surface:cardFillForElevation(elevation);android.graphics.drawable.Drawable bg=glassEnabled()?glassSurfaceDrawable(cardColor,22,DataStore.prefs(this).getInt("app_glass_opacity",GlassPreset.OPACITY[0]),DataStore.prefs(this).getInt("app_glass_finish",GlassPreset.FINISH[0]),DataStore.prefs(this).getInt("app_glass_depth",GlassPreset.DEPTH[0])):shape(cardColor,22);int borderStyle=DataStore.prefs(this).getInt("app_card_border",1);if(borderStyle>0&&bg instanceof GradientDrawable)((GradientDrawable)bg).setStroke(dp(borderStyle==2?1.6f:1),borderStyle==2?accent:border);c.setBackground(bg);int glassDepth=glassEnabled()?DataStore.prefs(this).getInt("app_glass_depth",GlassPreset.DEPTH[0]):0;float z=elevation==0?0f:elevation==2?9f+glassDepth*.05f:4f+glassDepth*.025f;c.setElevation(dp(z));return c;}
     private LinearLayout.LayoutParams lp(int w,int h){return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));}
-    private void render(){if(settings){if(settingsScrollView!=null)settingsScrollY=settingsScrollView.getScrollY();renderSettingsPage();handler.removeCallbacks(ticker);handler.post(ticker);return;}applyPalette();renderedDark=DataStore.dark(this);renderedAccent=accent;root=vbox();root.setClipChildren(false);root.setBackground(pageBackground());applySystemBarInsets(root);setContentView(root);header=hbox();header.setPadding(dp(20),dp(9),dp(16),dp(8));root.addView(header,lp(-1,62));ImageView brand=new ImageView(this);brand.setImageResource(R.drawable.ic_brand);LinearLayout.LayoutParams bp=lp(40,40);bp.rightMargin=dp(10);header.addView(brand,bp);TextView logo=label("TicTic",23,text,true);header.addView(logo,new LinearLayout.LayoutParams(0,dp(44),1));View.OnClickListener home=v->{tab=0;settings=false;render();};brand.setContentDescription("TicTic Clock home");brand.setOnClickListener(home);logo.setOnClickListener(home);if(tab!=0){TextView sub=label(tabs[tab].toUpperCase(Locale.ROOT),10,muted,true);sub.setLetterSpacing(.13f);header.addView(sub);}TicIconView gear=new TicIconView(this,TicIconView.SETTINGS,accent);LinearLayout.LayoutParams gp=lp(44,44);gp.leftMargin=dp(10);header.addView(gear,gp);gear.setOnClickListener(v->openSettingsPage());
-        ScrollView scroll=new AliveScrollView(this);scroll.setFillViewport(true);scroll.setClipChildren(true);scroll.setClipToPadding(false);body=vbox();body.setClipChildren(true);body.setClipToPadding(true);body.setPadding(dp(20),dp(8),dp(20),dp(28));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));if(settings)buildSettings();else switch(tab){case 0:buildClock();break;case 1:buildReminders();break;case 2:buildTimer();break;case 3:buildStopwatch();break;case 4:buildRoutines();break;default:buildActivity();}
+    private void render(){if(settings){if(settingsScrollView!=null)settingsScrollY=settingsScrollView.getScrollY();renderSettingsPage();handler.removeCallbacks(ticker);handler.post(ticker);return;}applyPalette();renderedDark=DataStore.dark(this);renderedAccent=accent;root=vbox();root.setClipChildren(false);root.setBackground(pageBackground());applySystemBarInsets(root);setContentView(root);header=hbox();header.setPadding(dp(20),dp(9),dp(16),dp(8));root.addView(header,lp(-1,62));ImageView brand=new ImageView(this);brand.setImageResource(R.drawable.ic_brand);LinearLayout.LayoutParams bp=lp(40,40);bp.rightMargin=dp(10);header.addView(brand,bp);TextView logo=label("TicTic",23,text,true);header.addView(logo,new LinearLayout.LayoutParams(0,dp(44),1));View.OnClickListener home=v->{tab=0;settings=false;render();};brand.setContentDescription("TicTic Clock home");brand.setOnClickListener(home);logo.setOnClickListener(home);if(tab!=0){String subTitle=tab==1?(reminderSubTab==0?"REMINDERS":"ROUTINES"):tab==2?(timerSubTab==0?"TIMER":"STOPWATCH"):tabs[Math.min(tab,tabs.length-1)].toUpperCase(Locale.ROOT);TextView sub=label(subTitle,10,muted,true);sub.setLetterSpacing(.13f);header.addView(sub);}TicIconView gear=new TicIconView(this,TicIconView.SETTINGS,accent);LinearLayout.LayoutParams gp=lp(44,44);gp.leftMargin=dp(10);header.addView(gear,gp);gear.setOnClickListener(v->openSettingsPage());
+        clockLive=null;dateLive=null;greetingLive=null;analogFace=null;timerLive=null;stopwatchLive=null;
+        AliveScrollView scroll=new AliveScrollView(this);scroll.setFillViewport(true);scroll.setClipChildren(true);scroll.setClipToPadding(true);if(!settings&&(tab==1||tab==2)){scroll.setHorizontalSwipeListener(new AliveScrollView.HorizontalSwipeListener(){@Override public void onSwipeLeft(){if(tab==1&&reminderSubTab==0){reminderSubTab=1;render();}else if(tab==2&&timerSubTab==0){timerSubTab=1;render();}}@Override public void onSwipeRight(){if(tab==1&&reminderSubTab==1){reminderSubTab=0;render();}else if(tab==2&&timerSubTab==1){timerSubTab=0;render();}}});}body=vbox();body.setClipChildren(true);body.setClipToPadding(true);body.setPadding(dp(20),dp(8),dp(20),dp(24));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));if(settings)buildSettings();else switch(tab){case 0:buildClock();break;case 1:buildMergedRemindersRoutines();break;case 2:buildMergedTimerStopwatch();break;default:buildActivity();}
         if(!settings)buildNav();GelMotion.apply(root,accent);if(body!=null){if(hasRendered&&!batterySaverOptimization()){body.setAlpha(0f);body.animate().alpha(1f).setDuration(180).start();}else body.setAlpha(1f);}hasRendered=true;updateLive();handler.removeCallbacks(ticker);handler.post(ticker);
     }
     private void openSettingsPage(){settings=true;settingsGroup=0;settingsScrollY=0;settingsScrollView=null;render();}
@@ -107,16 +108,94 @@ public class MainActivity extends Activity {
         String[] full={"Design","Alarms","Reminders","Routines","Timer","Stopwatch","Efficiency and data","About and permissions"};item.setContentDescription(full[index]+" settings");item.setOnClickListener(v->{settingsGroup=index;settingsScrollY=0;settingsScrollView=null;render();});return item;
     }
     @Override public void onBackPressed(){if(settings){settings=false;settingsScrollView=null;settingsScrollY=0;render();return;}super.onBackPressed();}
+    private void buildMergedSubTabs(String first,String second,int active,final Runnable onFirst,final Runnable onSecond){
+        LinearLayout switcher=hbox();
+        switcher.setPadding(dp(4),dp(4),dp(4),dp(4));
+        android.graphics.drawable.Drawable bgDraw=shape(DataStore.dark(this)?0xff13211e:0xffe2eae6,20);
+        if(bgDraw instanceof GradientDrawable)((GradientDrawable)bgDraw).setStroke(dp(1),border);
+        switcher.setBackground(bgDraw);
+        LinearLayout.LayoutParams sp=lp(-1,46);sp.bottomMargin=dp(6);
+        body.addView(switcher,sp);
+        String[] labels={first,second};
+        for(int i=0;i<2;i++){
+            final int ix=i;
+            boolean sel=active==i;
+            TextView pill=label(labels[i],13,sel?Color.WHITE:text,true);
+            pill.setGravity(Gravity.CENTER);
+            pill.setBackground(shape(sel?accent:Color.TRANSPARENT,16));
+            pill.setContentDescription(labels[i]+(sel?", selected":""));
+            LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,-1,1);
+            if(i>0)pp.leftMargin=dp(4);
+            switcher.addView(pill,pp);
+            pill.setOnClickListener(v->{if(ix==0)onFirst.run();else onSecond.run();});
+        }
+        TextView hint=label("Swipe left or right to switch",10,muted,false);
+        hint.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams hp=lp(-1,-2);hp.bottomMargin=dp(6);
+        body.addView(hint,hp);
+    }
+    private void buildMergedRemindersRoutines(){
+        buildMergedSubTabs("Reminders","Routines",reminderSubTab,()->{if(reminderSubTab!=0){reminderSubTab=0;render();}},()->{if(reminderSubTab!=1){reminderSubTab=1;render();}});
+        if(reminderSubTab==0)buildReminders();else buildRoutines();
+    }
+    private void buildMergedTimerStopwatch(){
+        buildMergedSubTabs("Timer","Stopwatch",timerSubTab,()->{if(timerSubTab!=0){timerSubTab=0;render();}},()->{if(timerSubTab!=1){timerSubTab=1;render();}});
+        if(timerSubTab==0)buildTimer();else buildStopwatch();
+    }
     private void buildNav(){
-        LinearLayout bar=vbox();bar.setBackground(shape(surface,24));bar.setElevation(dp(4));
-        View divider=new View(this);divider.setBackgroundColor(border);bar.addView(divider,new LinearLayout.LayoutParams(-1,Math.max(1,dp(1))));
-        HorizontalScrollView rail=new HorizontalScrollView(this);rail.setHorizontalScrollBarEnabled(false);rail.setOverScrollMode(View.OVER_SCROLL_NEVER);rail.setFillViewport(true);
-        LinearLayout content=hbox();content.setPadding(dp(8),dp(5),dp(8),dp(6));rail.addView(content,new HorizontalScrollView.LayoutParams(-2,-2));
-        String[] names={"Clock","Reminders","Timer","Stopwatch","Routines","Usage"};int[] glyph={TicIconView.CLOCK,TicIconView.REMINDER,TicIconView.TIMER,TicIconView.STOPWATCH,TicIconView.ROUTINE,TicIconView.ACTIVITY};
-        int screen=(int)(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);int item=Math.max(62,(screen-16)/names.length);
+        LinearLayout bar=vbox();
+        android.graphics.drawable.Drawable barBg=shape(surface,28);
+        if(barBg instanceof GradientDrawable)((GradientDrawable)barBg).setStroke(dp(1),border);
+        bar.setBackground(barBg);
+        bar.setElevation(dp(8));
+        bar.setClipToOutline(true);
+        HorizontalScrollView rail=new HorizontalScrollView(this);
+        rail.setHorizontalScrollBarEnabled(false);
+        rail.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        rail.setFillViewport(false);
+        int barWidthPx=Math.max(dp(260),getResources().getDisplayMetrics().widthPixels-dp(28));
+        int itemPx=dp(94);
+        int sidePad=Math.max(dp(12),(barWidthPx-itemPx)/2);
+        LinearLayout content=hbox();
+        content.setPadding(sidePad,dp(6),sidePad,dp(6));
+        rail.addView(content,new HorizontalScrollView.LayoutParams(-2,-2));
+        String[] names={"Clock","Reminders","Timer","Usage"};
+        int[] glyph={TicIconView.CLOCK,TicIconView.REMINDER,TicIconView.TIMER,TicIconView.ACTIVITY};
         final View[] activeSlot=new View[1];
-        for(int i=0;i<names.length;i++){final int ix=i;LinearLayout slot=vbox();slot.setGravity(Gravity.CENTER);slot.setPadding(dp(4),dp(5),dp(4),dp(5));slot.setMinimumHeight(dp(54));slot.setBackground(shape(i==tab?accent:Color.TRANSPARENT,17));TicIconView icon=new TicIconView(this,glyph[i],i==tab?Color.WHITE:(i==4?accent:muted));LinearLayout.LayoutParams ip=lp(24,24);slot.addView(icon,ip);TextView name=label(names[i],10,i==tab?Color.WHITE:muted,i==tab);name.setGravity(Gravity.CENTER);name.setMaxLines(1);name.setEllipsize(TextUtils.TruncateAt.END);LinearLayout.LayoutParams np=lp(-1,-2);np.topMargin=dp(2);slot.addView(name,np);content.addView(slot,new LinearLayout.LayoutParams(dp(item),-2));if(i==tab)activeSlot[0]=slot;slot.setOnClickListener(v->{if(ix==5&&tab!=5)activityHistoryLimit=20;tab=ix;settings=false;render();});}
-        bar.addView(rail,new LinearLayout.LayoutParams(-1,-2));root.addView(bar,lp(-1,-2));rail.post(()->{if(activeSlot[0]!=null){int targetX=Math.max(0,activeSlot[0].getLeft()-(rail.getWidth()-activeSlot[0].getWidth())/2);rail.scrollTo(targetX,0);}});
+        for(int i=0;i<names.length;i++){
+            final int ix=i;
+            boolean sel=i==tab;
+            LinearLayout slot=vbox();
+            slot.setGravity(Gravity.CENTER);
+            slot.setPadding(dp(6),dp(6),dp(6),dp(6));
+            slot.setMinimumHeight(dp(54));
+            slot.setBackground(shape(sel?accent:Color.TRANSPARENT,20));
+            TicIconView icon=new TicIconView(this,glyph[i],sel?Color.WHITE:muted);
+            LinearLayout.LayoutParams ip=lp(24,24);
+            slot.addView(icon,ip);
+            TextView name=label(names[i],10,sel?Color.WHITE:muted,sel);
+            name.setGravity(Gravity.CENTER);
+            name.setMaxLines(1);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams np=lp(-1,-2);
+            np.topMargin=dp(2);
+            slot.addView(name,np);
+            LinearLayout.LayoutParams slotLp=new LinearLayout.LayoutParams(itemPx,-2);
+            if(i>0)slotLp.leftMargin=dp(6);
+            content.addView(slot,slotLp);
+            if(sel)activeSlot[0]=slot;
+            slot.setOnClickListener(v->{if(ix==3&&tab!=3)activityHistoryLimit=20;tab=ix;settings=false;render();});
+        }
+        bar.addView(rail,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout.LayoutParams barLp=lp(-1,-2);
+        barLp.leftMargin=dp(14);barLp.rightMargin=dp(14);barLp.topMargin=dp(4);barLp.bottomMargin=dp(10);
+        root.addView(bar,barLp);
+        rail.post(()->{
+            if(activeSlot[0]!=null){
+                int targetX=Math.max(0,activeSlot[0].getLeft()-(rail.getWidth()-activeSlot[0].getWidth())/2);
+                rail.scrollTo(targetX,0);
+            }
+        });
     }
     private void sectionTitle(String title,String caption){TextView t=label(title,24,text,true);LinearLayout.LayoutParams p=lp(-1,-2);p.topMargin=dp(10);body.addView(t,p);if(caption!=null){TextView s=label(caption,13,muted,false);LinearLayout.LayoutParams q=lp(-1,-2);q.topMargin=dp(4);body.addView(s,q);}}
     private TextView pillButton(String title,int color,int ink){TextView b=label(title,14,ink,true);b.setGravity(Gravity.CENTER);b.setPadding(dp(16),dp(11),dp(16),dp(11));b.setBackground(shape(color,18));return b;}
@@ -159,7 +238,7 @@ public class MainActivity extends Activity {
         TextView keys=label("Volume-button shortcuts",14,text,true);LinearLayout.LayoutParams kp=lp(-1,27);kp.topMargin=dp(4);parent.addView(keys,kp);
         TextView keyIntro=label("Set each key independently. Shortcuts work while TicTic’s full-screen alarm is active; they do not change the on-screen or notification buttons.",11,muted,false);keyIntro.setPadding(0,0,0,dp(2));parent.addView(keyIntro,lp(-1,-2));
         addVolumeKeyAction(parent,"Volume Up","alarm_volume_up_action",true);addVolumeKeyAction(parent,"Volume Down","alarm_volume_down_action",false);
-        TextView preAlarm=label("Turn off alarm remains a separate action on the pre-alarm reminder. The Power key is controlled by Android and cannot be remapped reliably.",11,muted,false);preAlarm.setPadding(0,dp(5),0,0);parent.addView(preAlarm,lp(-1,-2));
+        TextView preAlarm=label("Stop on the pre-alarm reminder skips only the upcoming ring while keeping repeating schedules enabled. The Power key is controlled by Android and cannot be remapped reliably.",11,muted,false);preAlarm.setPadding(0,dp(5),0,0);parent.addView(preAlarm,lp(-1,-2));
     }
     private void addVolumeKeyAction(LinearLayout parent,String title,String key,boolean volumeUp){
         TextView heading=label(title,12,muted,true);LinearLayout.LayoutParams hp=lp(-1,24);hp.topMargin=dp(4);parent.addView(heading,hp);
@@ -178,7 +257,7 @@ public class MainActivity extends Activity {
         dateLive=label(ordinalDate(),13,0xffdbece5,true);dateLive.setGravity(Gravity.CENTER);dateLive.setLetterSpacing(.11f);LinearLayout.LayoutParams dp=lp(-1,-2);dp.topMargin=dp(face==1?4:6);hero.addView(dateLive,dp);
         if(hasRendered&&!batterySaverOptimization()){hero.setAlpha(.92f);hero.setScaleY(.98f);hero.animate().alpha(1f).scaleY(1f).setDuration(240).start();}else{hero.setAlpha(1f);hero.setScaleY(1f);}
         buildHomeAlarms();
-        gap(8);sectionTitle("Your shortcuts",null);gap(7);LinearLayout cards=hbox();body.addView(cards,lp(-1,-2));addShortcut(cards,TicIconView.TIMER,"Quick timer","Countdown",2,0xffe6f1ee);addShortcut(cards,TicIconView.ROUTINE,"Routines","Schedules",4,0xfff5eddc);
+        gap(8);sectionTitle("Your shortcuts",null);gap(7);LinearLayout cards=hbox();body.addView(cards,lp(-1,-2));addShortcut(cards,TicIconView.TIMER,"Quick timer","Countdown",2,0,0xffe6f1ee);addShortcut(cards,TicIconView.ROUTINE,"Routines","Schedules",1,1,0xfff5eddc);
         buildWorldClocks();
         
     }
@@ -188,14 +267,94 @@ public class MainActivity extends Activity {
     private boolean homeSecondsEnabled(){return DataStore.prefs(this).getBoolean("show_home_seconds",true)&&!batterySaverOptimization();}
     private Typeface homeClockTypeface(){switch(DataStore.prefs(this).getInt("clock_digital_style",0)){case 1:return Typeface.SERIF;case 2:return Typeface.MONOSPACE;case 3:return Typeface.create("sans-serif-rounded",Typeface.NORMAL);case 4:return Typeface.create("sans-serif-condensed",Typeface.NORMAL);default:return Typeface.create("sans-serif-light",Typeface.NORMAL);}}
     private float homeClockLetterSpacing(){int style=DataStore.prefs(this).getInt("clock_digital_style",0);return style==2?.025f:style==3?.01f:0f;}
-    private long nextTickDelay(){if(settings)return 60000L;if(tab==3&&swRunning())return batterySaverOptimization()?100L:16L;if(tab==2&&timerRunning())return batterySaverOptimization()?500L:(DataStore.prefs(this).getBoolean("timer_show_hundredths",false)?50L:100L);if(batterySaverOptimization())return 60000L;if(tab==0)return homeSecondsEnabled()?1000L:60000L;if(tab==2||tab==3)return 1000L;return 60000L;}
+    private long nextTickDelay(){if(settings)return 60000L;if(tab==2&&timerSubTab==1&&swRunning())return batterySaverOptimization()?100L:16L;if(tab==2&&timerSubTab==0&&timerRunning())return batterySaverOptimization()?500L:(DataStore.prefs(this).getBoolean("timer_show_hundredths",false)?50L:100L);if(batterySaverOptimization())return 60000L;if(tab==0)return homeSecondsEnabled()?1000L:60000L;if(tab==2)return 1000L;return 60000L;}
     private String currentClockTime(){String pattern=clock24Hour()?(homeSecondsEnabled()?"HH:mm:ss":"HH:mm"):(homeSecondsEnabled()?"h:mm:ss a":"h:mm a");return new SimpleDateFormat(pattern,Locale.getDefault()).format(new Date());}
     private String ordinalDate(){Calendar c=Calendar.getInstance();int day=c.get(Calendar.DAY_OF_MONTH);String suffix=(day%100>=11&&day%100<=13)?"th":day%10==1?"st":day%10==2?"nd":day%10==3?"rd":"th";String weekday=new SimpleDateFormat("EEE",Locale.getDefault()).format(c.getTime());String month=new SimpleDateFormat("MMMM",Locale.getDefault()).format(c.getTime());return (weekday+", "+day+suffix+" "+month).toUpperCase(Locale.getDefault());}
     private int darkSurface(){return 0xff173c3a;}
     private void buildHomeAlarms(){
         LinearLayout head=hbox();TextView title=label("ALARMS",11,muted,true);title.setLetterSpacing(.14f);head.addView(title,new LinearLayout.LayoutParams(0,dp(30),1));TextView add=label("＋  Add",13,accent,true);head.addView(add);body.addView(head);add.setOnClickListener(v->showAlarmEditor(null));
         JSONArray alarms=DataStore.array(this,"alarms");if(alarms.length()==0){LinearLayout c=card();c.setOrientation(LinearLayout.HORIZONTAL);c.setGravity(Gravity.CENTER_VERTICAL);c.addView(new TicIconView(this,TicIconView.ALARM,accent),lp(34,34));LinearLayout txt=vbox();LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);tp.leftMargin=dp(12);c.addView(txt,tp);txt.addView(label("No alarms yet",16,text,true));txt.addView(label("Add an alarm",12,muted,false));LinearLayout.LayoutParams cp=lp(-1,75);cp.bottomMargin=dp(7);body.addView(c,cp);c.setOnClickListener(v->showAlarmEditor(null));return;}
-        int shown=alarms.length();for(int i=0;i<shown;i++){JSONObject o=alarms.optJSONObject(i);if(o==null)continue;final JSONObject alarm=o;LinearLayout c=card();c.setPadding(dp(15),dp(10),dp(12),dp(10));LinearLayout.LayoutParams cp=lp(-1,-2);cp.bottomMargin=dp(7);body.addView(c,cp);LinearLayout row=hbox();c.addView(row);LinearLayout meta=vbox();row.addView(meta,new LinearLayout.LayoutParams(0,-2,1));TextView time=label(DataStore.formatTime(this,o.optInt("hour"),o.optInt("minute")),27,text,true);meta.addView(time);TextView details=label(alarmDescription(o),11,muted,false);meta.addView(details,lp(-1,-2));long snoozeUntil=AlarmActionReceiver.snoozeUntil(this,o.optLong("id"));if(snoozeUntil>System.currentTimeMillis()){TextView snoozed=label("SNOOZED · "+timeAt(snoozeUntil),10,accent,true);LinearLayout.LayoutParams snoozeLine=lp(-1,22);snoozeLine.topMargin=dp(2);meta.addView(snoozed,snoozeLine);TextView cancelSnooze=label("Cancel snooze",11,accent,true);meta.addView(cancelSnooze,lp(-1,22));cancelSnooze.setOnClickListener(v->alertBuilder().setTitle("Cancel snooze?").setMessage("The scheduled alarm stays on. A one-time alarm will no longer ring at the snooze time.").setNegativeButton("Keep snooze",null).setPositiveButton("Cancel snooze",(d,w)->{AlarmScheduler.cancelSnooze(this,alarm.optLong("id"),snoozeUntil);AlarmActionReceiver.clearSnooze(this,alarm.optLong("id"));DataStore.log(this,"Alarm","Snooze cancelled",alarm.optString("label"));render();}).show());}Switch sw=appSwitch();sw.setChecked(o.optBoolean("enabled",true));row.addView(sw);sw.setOnCheckedChangeListener((v,on)->{try{alarm.put("enabled",on);}catch(Exception ignored){}saveAlarmArray(alarms);if(on)AlarmScheduler.schedule(this,alarm);else AlarmScheduler.cancel(this,alarm.optLong("id"));refreshAllWidgets(this);DataStore.log(this,"Alarm",on?"Alarm enabled":"Alarm disabled",alarm.optString("label"));render();});c.setOnClickListener(v->showAlarmEditor(alarm));}
+        int shown=alarms.length();for(int i=0;i<shown;i++){JSONObject o=alarms.optJSONObject(i);if(o==null)continue;final JSONObject alarm=o;LinearLayout c=card();c.setPadding(dp(15),dp(10),dp(12),dp(10));LinearLayout.LayoutParams cp=lp(-1,-2);cp.bottomMargin=dp(7);body.addView(c,cp);LinearLayout row=hbox();c.addView(row);LinearLayout meta=vbox();row.addView(meta,new LinearLayout.LayoutParams(0,-2,1));TextView time=label(DataStore.formatTime(this,o.optInt("hour"),o.optInt("minute")),27,text,true);meta.addView(time);TextView details=label(alarmDescription(o),11,muted,false);meta.addView(details,lp(-1,-2));long snoozeUntil=AlarmActionReceiver.snoozeUntil(this,o.optLong("id"));if(snoozeUntil>System.currentTimeMillis()){TextView snoozed=label("SNOOZED · "+timeAt(snoozeUntil),10,accent,true);LinearLayout.LayoutParams snoozeLine=lp(-1,22);snoozeLine.topMargin=dp(2);meta.addView(snoozed,snoozeLine);TextView cancelSnooze=label("Cancel snooze",11,accent,true);meta.addView(cancelSnooze,lp(-1,22));cancelSnooze.setOnClickListener(v->alertBuilder().setTitle("Cancel snooze?").setMessage("The scheduled alarm stays on. A one-time alarm will no longer ring at the snooze time.").setNegativeButton("Keep snooze",null).setPositiveButton("Cancel snooze",(d,w)->{AlarmScheduler.cancelSnooze(this,alarm.optLong("id"),snoozeUntil);AlarmActionReceiver.clearSnooze(this,alarm.optLong("id"));DataStore.log(this,"Alarm","Snooze cancelled",alarm.optString("label"));render();}).show());}Switch sw=appSwitch();sw.setChecked(o.optBoolean("enabled",true));row.addView(sw);sw.setOnCheckedChangeListener((v,on)->{try{alarm.put("enabled",on);}catch(Exception ignored){}saveAlarmArray(alarms);if(on){AlarmScheduler.schedule(this,alarm);announceNextAlarm(alarm);}else AlarmScheduler.cancel(this,alarm.optLong("id"));refreshAllWidgets(this);DataStore.log(this,"Alarm",on?"Alarm enabled":"Alarm disabled",alarm.optString("label"));render();});addAlarmSkipControls(c,alarm);c.setOnClickListener(v->showAlarmEditor(alarm));}
+    }
+
+    private void addAlarmSkipControls(LinearLayout card,final JSONObject alarm){
+        if(alarm==null||!alarm.optBoolean("enabled",true)||alarm.optInt("days",0)==0)return;
+        final long id=alarm.optLong("id");
+        final int daysMask=alarm.optInt("days",0);
+        JSONArray skipped=DataStore.activeSkippedDates(alarm,System.currentTimeMillis());
+        if(skipped.length()>0){
+            LinearLayout badgeRow=hbox();badgeRow.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams bp=lp(-1,-2);bp.topMargin=dp(6);
+            card.addView(badgeRow,bp);
+            StringBuilder sb=new StringBuilder("SKIPPING · ");
+            for(int s=0;s<skipped.length()&&s<2;s++){if(s>0)sb.append(", ");sb.append(DataStore.formatDateKey(skipped.optString(s)));}
+            if(skipped.length()>2)sb.append(" +").append(skipped.length()-2);
+            TextView skippedLbl=label(sb.toString(),10,accent,true);
+            badgeRow.addView(skippedLbl,new LinearLayout.LayoutParams(0,-2,1));
+            TextView restore=label("Restore",11,accent,true);
+            restore.setPadding(dp(8),dp(3),dp(4),dp(3));
+            badgeRow.addView(restore);
+            restore.setOnClickListener(v->manageSkippedDates(alarm,skipped));
+        }
+        LinearLayout actions=hbox();actions.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams ap=lp(-1,-2);ap.topMargin=dp(7);
+        card.addView(actions,ap);
+        int chipBg=DataStore.dark(this)?0xff243531:0xffe8f0ec;
+        TextView skipNext=pillButton("Skip next",chipBg,text);
+        skipNext.setTextSize(11);skipNext.setPadding(dp(12),dp(6),dp(12),dp(6));
+        actions.addView(skipNext,new LinearLayout.LayoutParams(-2,-2));
+        skipNext.setOnClickListener(v->{
+            String skippedKey=AlarmActionReceiver.skipOccurrence(this,id);
+            if(skippedKey!=null)toast("Skipped "+DataStore.formatDateKey(skippedKey)+" · Repeating alarm stays on");
+            else toast("Upcoming alarm stopped");
+            render();
+        });
+        TextView skipDate=pillButton("Skip date…",chipBg,accent);
+        skipDate.setTextSize(11);skipDate.setPadding(dp(12),dp(6),dp(12),dp(6));
+        LinearLayout.LayoutParams sdp=new LinearLayout.LayoutParams(-2,-2);sdp.leftMargin=dp(8);
+        actions.addView(skipDate,sdp);
+        skipDate.setOnClickListener(v->{
+            Calendar cal=Calendar.getInstance();
+            DatePickerDialog picker=new DatePickerDialog(this,DataStore.dark(this)?android.R.style.Theme_DeviceDefault_Dialog:android.R.style.Theme_DeviceDefault_Light_Dialog,(view,year,month,dayOfMonth)->{
+                Calendar chosen=Calendar.getInstance();
+                chosen.set(Calendar.YEAR,year);chosen.set(Calendar.MONTH,month);chosen.set(Calendar.DAY_OF_MONTH,dayOfMonth);
+                chosen.set(Calendar.HOUR_OF_DAY,alarm.optInt("hour",7));chosen.set(Calendar.MINUTE,alarm.optInt("minute",0));chosen.set(Calendar.SECOND,0);chosen.set(Calendar.MILLISECOND,0);
+                int bit=chosen.get(Calendar.DAY_OF_WEEK)-Calendar.SUNDAY;
+                String key=DataStore.dateKey(chosen.getTimeInMillis());
+                if((daysMask&(1<<bit))==0){
+                    toast("This alarm does not ring on "+DataStore.formatDateKey(key)+".");
+                    return;
+                }
+                if(DataStore.isDateSkipped(alarm,key)){
+                    toast(DataStore.formatDateKey(key)+" is already skipped.");
+                    return;
+                }
+                AlarmActionReceiver.skipDate(this,id,key);
+                toast("Skipped "+DataStore.formatDateKey(key)+" · Repeating alarm stays on");
+                render();
+            },cal.get(Calendar.YEAR),cal.get(Calendar.MONTH),cal.get(Calendar.DAY_OF_MONTH));
+            picker.getDatePicker().setMinDate(System.currentTimeMillis()-60000L);
+            picker.show();
+        });
+    }
+    private void manageSkippedDates(final JSONObject alarm,final JSONArray skipped){
+        if(skipped==null||skipped.length()==0)return;
+        final long id=alarm.optLong("id");
+        if(skipped.length()==1){
+            String key=skipped.optString(0);
+            AlarmActionReceiver.unskipDate(this,id,key);
+            toast("Restored "+DataStore.formatDateKey(key));
+            render();
+            return;
+        }
+        final String[] keys=new String[skipped.length()];
+        final String[] labels=new String[skipped.length()];
+        for(int i=0;i<skipped.length();i++){keys[i]=skipped.optString(i);labels[i]="Restore "+DataStore.formatDateKey(keys[i]);}
+        alertBuilder().setTitle("Skipped dates").setItems(labels,(d,which)->{
+            AlarmActionReceiver.unskipDate(this,id,keys[which]);
+            toast("Restored "+DataStore.formatDateKey(keys[which]));
+            render();
+        }).setNegativeButton("Cancel",null).show();
     }
     private void buildWorldClocks(){gap(9);LinearLayout title=hbox();title.addView(label("WORLD CLOCKS",10,muted,true),new LinearLayout.LayoutParams(0,dp(26),1));TextView add=label("＋ Add time zone",12,accent,true);title.addView(add);body.addView(title);add.setOnClickListener(v->chooseCity());JSONArray cities=DataStore.array(this,"world_cities");if(cities.length()==0){try{cities.put(new JSONObject().put("name","Home").put("zone",java.util.TimeZone.getDefault().getID()));cities.put(new JSONObject().put("name","London").put("zone","Europe/London"));cities.put(new JSONObject().put("name","Tokyo").put("zone","Asia/Tokyo"));DataStore.putArray(this,"world_cities",cities);}catch(Exception ignored){}}HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(false);LinearLayout strip=hbox();hs.addView(strip);body.addView(hs,lp(-1,-2));worldTiles.clear();for(int i=0;i<cities.length();i++){JSONObject city=cities.optJSONObject(i);if(city==null)continue;LinearLayout tile=vbox();tile.setPadding(dp(12),dp(10),dp(12),dp(10));tile.setMinimumWidth(dp(136));tile.setMinimumHeight(dp(86));tile.setBackground(shape(DataStore.dark(this)?surface:0xffe5eeeb,16));LinearLayout.LayoutParams p=lp(-2,-2);if(i>0)p.leftMargin=dp(8);strip.addView(tile,p);TextView cityName=label(city.optString("name","City"),11,muted,true);cityName.setMaxLines(1);cityName.setEllipsize(TextUtils.TruncateAt.END);tile.addView(cityName);TextView time=label(worldTime(city.optString("zone","UTC")),19,text,true);LinearLayout.LayoutParams tp=lp(-1,-2);tp.topMargin=dp(3);tp.bottomMargin=dp(2);tile.addView(time,tp);TextView zoneLbl=label(city.optString("zone","UTC").replace('_',' '),9,muted,false);zoneLbl.setMaxLines(1);zoneLbl.setEllipsize(TextUtils.TruncateAt.END);tile.addView(zoneLbl);worldTiles.add(new WorldClockTile(city.optString("zone","UTC"),time));final String tz=city.optString("zone","UTC");tile.setOnLongClickListener(v->{if("Home".equals(city.optString("name"))){toast("Home clock cannot be removed.");return true;}alertBuilder().setTitle("Delete "+city.optString("name")+"?").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{JSONArray old=DataStore.array(this,"world_cities"),keep=new JSONArray();for(int j=0;j<old.length();j++){JSONObject o=old.optJSONObject(j);if(o!=null&&!tz.equals(o.optString("zone")))keep.put(o);}DataStore.putArray(this,"world_cities",keep);DataStore.log(this,"Clock","World clock removed",city.optString("name"));render();}).show();return true;});}}
     private String worldTime(String zone){SimpleDateFormat fmt=new SimpleDateFormat(clock24Hour()?"HH:mm":"h:mm a",Locale.getDefault());fmt.setTimeZone(java.util.TimeZone.getTimeZone(zone));return fmt.format(new Date());}
@@ -208,7 +367,7 @@ public class MainActivity extends Activity {
         }).show();
     }
     private void addWorldClock(String name,String zone){JSONArray a=DataStore.array(this,"world_cities");for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o!=null&&zone.equals(o.optString("zone"))){toast("That time zone is already on your list.");return;}}try{a.put(new JSONObject().put("name",name).put("zone",zone));}catch(Exception ignored){}DataStore.putArray(this,"world_cities",a);DataStore.log(this,"Clock","World clock added",name+" · "+zone);render();}
-    private void addShortcut(LinearLayout parent,int glyph,String title,String caption,int target,int tint){LinearLayout c=vbox();c.setPadding(dp(15),dp(13),dp(14),dp(13));c.setMinimumHeight(dp(102));android.graphics.drawable.Drawable bd=shape(DataStore.dark(this)?surface:tint,20);if(bd instanceof GradientDrawable)((GradientDrawable)bd).setStroke(dp(1),border);c.setBackground(bd);c.setElevation(dp(2));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);if(parent.getChildCount()>0)p.leftMargin=dp(10);parent.addView(c,p);LinearLayout iconRow=hbox();iconRow.addView(new TicIconView(this,glyph,accent),lp(30,30));c.addView(iconRow);TextView t=label(title,14,text,true);t.setMaxLines(1);t.setEllipsize(TextUtils.TruncateAt.END);LinearLayout.LayoutParams x=lp(-1,-2);x.topMargin=dp(6);c.addView(t,x);TextView cap=label(caption,11,muted,false);cap.setMaxLines(1);cap.setEllipsize(TextUtils.TruncateAt.END);c.addView(cap);c.setOnClickListener(v->{tab=target;render();});}
+    private void addShortcut(LinearLayout parent,int glyph,String title,String caption,int target,int subTarget,int tint){LinearLayout c=vbox();c.setPadding(dp(15),dp(13),dp(14),dp(13));c.setMinimumHeight(dp(102));android.graphics.drawable.Drawable bd=shape(DataStore.dark(this)?surface:tint,20);if(bd instanceof GradientDrawable)((GradientDrawable)bd).setStroke(dp(1),border);c.setBackground(bd);c.setElevation(dp(2));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);if(parent.getChildCount()>0)p.leftMargin=dp(10);parent.addView(c,p);LinearLayout iconRow=hbox();iconRow.addView(new TicIconView(this,glyph,accent),lp(30,30));c.addView(iconRow);TextView t=label(title,14,text,true);t.setMaxLines(1);t.setEllipsize(TextUtils.TruncateAt.END);LinearLayout.LayoutParams x=lp(-1,-2);x.topMargin=dp(6);c.addView(t,x);TextView cap=label(caption,11,muted,false);cap.setMaxLines(1);cap.setEllipsize(TextUtils.TruncateAt.END);c.addView(cap);c.setOnClickListener(v->{tab=target;if(target==1)reminderSubTab=subTarget;else if(target==2)timerSubTab=subTarget;render();});}
     private void refreshAllWidgets(Context c){WidgetEngine.refreshAll(c);}
     private int enabledAlarmCount(){JSONArray a=DataStore.array(this,"alarms");int n=0;for(int i=0;i<a.length();i++)if(a.optJSONObject(i).optBoolean("enabled",true))n++;return n;}
     private void buildAlarms(){sectionTitle("Alarms",null);gap(14);JSONArray a=DataStore.array(this,"alarms");if(a.length()==0){emptyState("No alarms yet","Choose a time and repeat days.","＋  Create an alarm",()->showAlarmEditor(null));}
@@ -487,15 +646,15 @@ public class MainActivity extends Activity {
     private void buildAboutSettings(){
         sectionTitle("About & permissions","Privacy, permissions and local backup.");gap(10);TextView accessTitle=label("PERMISSIONS & ACCESS",10,muted,true);accessTitle.setLetterSpacing(.14f);body.addView(accessTitle,lp(-1,30));LinearLayout access=card();body.addView(access,lp(-1,-2));access.addView(label("Minimum access, and why",16,text,true));TextView accessIntro=label("Alarm tools stay on this device. Optional access is requested only when its feature is used.",11,muted,false);accessIntro.setPadding(0,dp(4),0,dp(8));access.addView(accessIntro);
         boolean exact=Build.VERSION.SDK_INT<31||AlarmScheduler.canExact(this);addAccessLine(access,"Alarms & reminders",Build.VERSION.SDK_INT<31?"Not needed on this Android version.":(exact?"Allowed.":"Not allowed."),"Needed for exact, on-time delivery; optional for saving, but without it Android can delay alarms and early reminders.",Build.VERSION.SDK_INT<31?null:"Open settings",this::openExactAlarmSettings);
-        addAccessLine(access,"Notifications",notificationsEnabled()?"Allowed.":"Blocked or disabled.","Optional to save; needed for pre-alarm pings, reminder alerts and ringing-alarm Snooze/Stop actions. The separate pre-alarm reminder may offer Turn off alarm; the ringing notification never disables a repeating schedule. Android channels can be muted.","Notification settings",this::openAppNotificationSettings);
+        addAccessLine(access,"Notifications",notificationsEnabled()?"Allowed.":"Blocked or disabled.","Optional to save; needed for pre-alarm pings, reminder alerts and ringing-alarm Snooze/Stop actions. The pre-alarm reminder offers Stop to skip only the upcoming ring; repeating schedules stay enabled. Android channels can be muted.","Notification settings",this::openAppNotificationSettings);
         if(Build.VERSION.SDK_INT>=34){android.app.NotificationManager nm=(android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE);boolean fsi=nm!=null&&nm.canUseFullScreenIntent();addAccessLine(access,"Full-screen alarm view",fsi?"Allowed.":"Not allowed.","Optional special access; if off, the lock-screen alarm screen may not launch. The notification actions remain available.","Open settings",this::openFullScreenSettings);}else addAccessLine(access,"Full-screen alarm view","Managed by Android on this version.","Android and device lock-screen settings decide whether an urgent alarm can open over the lock screen.",null,null);
         addAccessLine(access,"Weather network access",weatherEnabledOnAnyWidget()?"Optional feature is on for at least one widget.":"Off unless enabled for a widget.","INTERNET is not a runtime permission. When you opt in, a widget contacts Open-Meteo for the manually entered city; no location permission is requested.",null,null);
-        addAccessLine(access,"Audio, vibration & hardware keys","Only used for alarms you configure.","Ringtones use Android’s tone picker; no broad media/storage access. While TicTic’s ringing screen is active, Volume Up and Down have independent Snooze/Stop settings. The ringing screen and notification show only Snooze/Stop; Stop is always available. A separate pre-alarm reminder can still offer Turn off alarm. Android reserves the Power key; apps cannot reliably remap it.",null,null);
+        addAccessLine(access,"Audio, vibration & hardware keys","Only used for alarms you configure.","Ringtones use Android’s tone picker; no broad media/storage access. While TicTic’s ringing screen is active, Volume Up and Down have independent Snooze/Stop settings. The ringing screen and notification show only Snooze/Stop; Stop is always available. The pre-alarm reminder offers Stop to skip only the upcoming ring without disabling repeating alarms. Android reserves the Power key; apps cannot reliably remap it.",null,null);
         addAccessLine(access,"Background & reboot behavior","System-managed declarations.","A foreground service plays the alarm; wake lock supports ringing; the boot receiver re-arms scheduled alarms and reminders after restart. Android may apply battery/OEM restrictions.",null,null);
         addAccessLine(access,"Wallpaper colors","Metadata only.","When enabled, TicTic reads Android WallpaperColors for palette matching; no screenshot, screen capture, wallpaper picker, or broad storage access.",null,null);
         addAccessLine(access,"Not requested","No location, contacts, camera, microphone, or account access.","Weather defaults to a city you type. Core clock, alarms, timer, stopwatch and routines work offline.",null,null);
         gap(12);LinearLayout local=card();body.addView(local,lp(-1,-2));local.addView(label("About TicTic",16,text,true));TextView details=label("Core clock, alarms, reminders, timers and routines work offline. Weather is optional per widget and sends a manually entered city to Open-Meteo only when enabled; no location permission is used. Wallpaper matching reads Android color metadata only, with a sample-palette fallback. No account, ads or remote analytics. Android lock-screen widget and launcher support varies.",12,muted,false);details.setPadding(0,dp(6),0,dp(8));local.addView(details);TextView export=pillButton("Export local backup",accent,Color.WHITE);local.addView(export,lp(-1,46));export.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/json");i.putExtra(Intent.EXTRA_TITLE,"tictic-backup.json");try{startActivityForResult(i,82);}catch(Exception e){toast("Could not open the system file picker.");}});
-        gap(14);TextView about=label("TicTic · version 1.11.3\nOffline clock, alarms, reminders, timers and routines.",11,muted,false);about.setGravity(Gravity.CENTER);about.setPadding(0,dp(4),0,dp(8));body.addView(about,lp(-1,-2));}
+        gap(14);TextView about=label("TicTic · version 1.12.1\nOffline clock, alarms, reminders, timers and routines.",11,muted,false);about.setGravity(Gravity.CENTER);about.setPadding(0,dp(4),0,dp(8));body.addView(about,lp(-1,-2));}
 
     private boolean weatherEnabledOnAnyWidget(){for(java.util.Map.Entry<String,?> entry:DataStore.prefs(this).getAll().entrySet())if(entry.getKey().startsWith("widget_")&&entry.getKey().endsWith("_weather_enabled")&&Boolean.TRUE.equals(entry.getValue()))return true;return false;}
     private void addAccessLine(LinearLayout parent,String title,String status,String detail,String action,Runnable open){
@@ -509,5 +668,5 @@ public class MainActivity extends Activity {
     private void updateLive(){recordUsageTick();if(clockLive!=null){clockLive.setText(currentClockTime());boolean narrow=getResources().getConfiguration().screenWidthDp<380;float preferred=homeSecondsEnabled()?(narrow?46f:56f):(narrow?60f:72f);float current=clockLive.getTextSize()/getResources().getDisplayMetrics().scaledDensity;if(Math.abs(current-preferred)>.5f)clockLive.setTextSize(preferred);}if(dateLive!=null)dateLive.setText(ordinalDate());if(greetingLive!=null)greetingLive.setText(greetingText());if(analogFace!=null)analogFace.invalidate();for(WorldClockTile tile:worldTiles)if(tile.time!=null)tile.time.setText(worldTime(tile.zone));if(timerLive!=null){long r=remaining();String shown=duration(r);timerLive.setText(shown);timerLive.setTextSize(shown.length()>=8?46:56);}if(stopwatchLive!=null)stopwatchLive.setText(stopwatchDisplay(swElapsed()));}
     private String formatTimeUntil(long targetMillis){long diff=Math.max(60000L,targetMillis-System.currentTimeMillis());long totalMin=(diff+30000L)/60000L;long days=totalMin/1440L;long hours=(totalMin%1440L)/60L;long mins=totalMin%60L;if(days>0)return days+"d "+hours+"h "+mins+"m";if(hours>0)return hours+"h "+mins+"m";return Math.max(1L,mins)+"m";}
     private void announceNextAlarm(JSONObject alarm){if(alarm==null||!alarm.optBoolean("enabled",true))return;long next=DataStore.nextOccurrence(alarm,System.currentTimeMillis());if(next>System.currentTimeMillis())toast("Alarm set for "+formatTimeUntil(next)+" from now");}
-    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
+    private void toast(String s){ToastHelper.show(this,s);}
 }

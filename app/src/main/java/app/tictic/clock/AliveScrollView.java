@@ -15,10 +15,13 @@ import android.widget.ScrollView;
 
 /** Adds a restrained elastic pull at the edges and a subtle, jitter-free impulse during scrolling. */
 final class AliveScrollView extends ScrollView {
-    private float density,lastFingerY,startX,startY,edgePull;
+    interface HorizontalSwipeListener { void onSwipeLeft(); void onSwipeRight(); }
+    private float density,lastFingerY,startX,startY,edgePull,swipeDownX,swipeDownY;
     private int touchSlop;
-    private boolean dragging,edgeDragging;
+    private boolean dragging,edgeDragging,swipeTracking;
+    private HorizontalSwipeListener swipeListener;
     private final Runnable settleScroll=()->settle(false);
+    void setHorizontalSwipeListener(HorizontalSwipeListener listener){this.swipeListener=listener;}
 
     AliveScrollView(Context context){super(context);init(context);}
     AliveScrollView(Context context,AttributeSet attrs){super(context,attrs);init(context);}
@@ -40,6 +43,33 @@ final class AliveScrollView extends ScrollView {
             if(Build.VERSION.SDK_INT>=26&&!ValueAnimator.areAnimatorsEnabled())return true;
             return Settings.Global.getFloat(c.getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1f)<=0f;
         }catch(RuntimeException ignored){return false;}
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event){
+        if(swipeListener!=null&&event!=null){
+            int action=event.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){
+                swipeDownX=event.getX();
+                swipeDownY=event.getY();
+                swipeTracking=true;
+            }else if(action==MotionEvent.ACTION_UP&&swipeTracking){
+                swipeTracking=false;
+                float dx=event.getX()-swipeDownX;
+                float dy=event.getY()-swipeDownY;
+                if(Math.abs(dx)>=dp(56)&&Math.abs(dx)>Math.abs(dy)*1.6f){
+                    MotionEvent cancel=MotionEvent.obtain(event);
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    super.dispatchTouchEvent(cancel);
+                    cancel.recycle();
+                    if(dx<0)swipeListener.onSwipeLeft();
+                    else swipeListener.onSwipeRight();
+                    return true;
+                }
+            }else if(action==MotionEvent.ACTION_CANCEL){
+                swipeTracking=false;
+            }
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     @Override public boolean onInterceptTouchEvent(MotionEvent event){

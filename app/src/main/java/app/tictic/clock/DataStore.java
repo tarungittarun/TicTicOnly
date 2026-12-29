@@ -73,17 +73,43 @@ final class DataStore {
             if(candidate.getTimeInMillis()<=from) candidate.add(Calendar.DAY_OF_YEAR,1);
             return candidate.getTimeInMillis();
         }
-        for(int add=0;add<15;add++) {
+        for(int add=0;add<90;add++) {
             Calendar candidate=(Calendar)now.clone(); candidate.add(Calendar.DAY_OF_YEAR,add); candidate.set(Calendar.HOUR_OF_DAY,hr); candidate.set(Calendar.MINUTE,mn); candidate.set(Calendar.SECOND,0); candidate.set(Calendar.MILLISECOND,0);
             int bit=candidate.get(Calendar.DAY_OF_WEEK)-Calendar.SUNDAY;
             if((days & (1<<bit))!=0 && candidate.getTimeInMillis()>from) {
-                String key=new SimpleDateFormat("yyyy-MM-dd",Locale.getDefault()).format(candidate.getTime());
+                String key=dateKey(candidate.getTimeInMillis());
                 JSONArray skipped=alarm.optJSONArray("skipped"); boolean isSkipped=false;
                 if(skipped!=null) for(int s=0;s<skipped.length();s++) if(key.equals(skipped.optString(s))) {isSkipped=true;break;}
                 if(!isSkipped) return candidate.getTimeInMillis();
             }
         }
         return from+86400000L;
+    }
+    static String dateKey(long millis) { return new SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(new Date(millis)); }
+    static boolean isDateSkipped(JSONObject alarm, String key) {
+        if(alarm==null||key==null||key.isEmpty()) return false;
+        JSONArray skipped=alarm.optJSONArray("skipped");
+        if(skipped==null) return false;
+        for(int i=0;i<skipped.length();i++) if(key.equals(skipped.optString(i))) return true;
+        return false;
+    }
+    static JSONArray activeSkippedDates(JSONObject alarm, long now) {
+        JSONArray out=new JSONArray();
+        if(alarm==null) return out;
+        JSONArray skipped=alarm.optJSONArray("skipped");
+        if(skipped==null||skipped.length()==0) return out;
+        String today=dateKey(now);
+        java.util.TreeSet<String> sorted=new java.util.TreeSet<>();
+        for(int i=0;i<skipped.length();i++){String k=skipped.optString(i,"");if(!k.isEmpty()&&k.compareTo(today)>=0)sorted.add(k);}
+        for(String k:sorted) out.put(k);
+        return out;
+    }
+    static String formatDateKey(String key) {
+        try {
+            Date parsed=new SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).parse(key);
+            if(parsed!=null) return new SimpleDateFormat("EEE, d MMM",Locale.getDefault()).format(parsed);
+        } catch(Exception ignored) {}
+        return key;
     }
     static String daysLabel(int mask) {
         if(mask==0) return "Once";
