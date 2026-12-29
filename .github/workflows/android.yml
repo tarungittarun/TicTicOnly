@@ -2,9 +2,8 @@ name: Android Build and Test
 
 on:
   push:
-    branches: [master]
-  pull_request:
-    branches: [master]
+    branches: [Gemini]
+  workflow_dispatch:
 
 jobs:
   build-and-test:
