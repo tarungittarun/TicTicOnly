@@ -65,12 +65,14 @@ class AlarmContracts(unittest.TestCase):
         self.assertIn("Cancel snooze", main)
         self.assertIn("cancelSnooze(this,alarm.optLong(\"id\"),snoozeUntil)", main)
 
-    def test_pre_alarm_notification_can_turn_off_its_alarm(self):
+    def test_pre_alarm_notification_stops_only_upcoming_occurrence(self):
         prealarm = read("PreAlarmReceiver.java")
         actions = read("AlarmActionReceiver.java")
-        self.assertIn('"Turn off alarm"', prealarm)
-        self.assertIn("AlarmActionReceiver.ACTION_DISABLE", prealarm)
-        self.assertIn("static void disable(Context c,long id)", actions)
+        self.assertIn('"Stop"', prealarm)
+        self.assertNotIn('"Turn off alarm"', prealarm)
+        self.assertIn("AlarmActionReceiver.ACTION_DISMISS_PRE", prealarm)
+        self.assertIn("AlarmActionReceiver.ACTION_HIDE_PRE", prealarm)
+        self.assertIn("static String skipOccurrence(Context c,long id)", actions)
 
     def test_disabled_or_deleted_alarm_cannot_ring_from_queued_delivery(self):
         receiver = read("AlarmReceiver.java")
@@ -162,9 +164,12 @@ class NewFeatureContracts(unittest.TestCase):
 
     def test_reminder_tab_is_adjacent_to_clock(self):
         main = read("MainActivity.java")
-        self.assertIn('tabs={"Clock","Reminders","Timer","Stopwatch","Routines","Usage"}', main)
-        self.assertIn('"reminders".equals(target))tab=1', main)
-        self.assertIn('case 1:buildReminders();break;case 2:buildTimer();break;', main)
+        self.assertIn('tabs={"Clock","Reminders","Timer","Usage"}', main)
+        self.assertIn('"reminders".equals(target)){tab=1;reminderSubTab=0;}', main)
+        self.assertIn('"routines".equals(target)){tab=1;reminderSubTab=1;}', main)
+        self.assertIn('"timer".equals(target)){tab=2;timerSubTab=0;}', main)
+        self.assertIn('"stopwatch".equals(target)){tab=2;timerSubTab=1;}', main)
+        self.assertIn('case 1:buildMergedRemindersRoutines();break;case 2:buildMergedTimerStopwatch();break;', main)
 
     def test_reminder_list_has_single_add_and_row_opens_editor(self):
         main = read("MainActivity.java")
@@ -365,7 +370,7 @@ class UserFeedbackRegressionContracts(unittest.TestCase):
         self.assertIn("full-screen alarm and its ringing notification", main)
         self.assertIn("Stop ends this ring only; the alarm and any repeating schedule stay enabled.", main)
         self.assertIn("do not change the on-screen or notification buttons", main)
-        self.assertIn("Turn off alarm remains a separate action", main)
+        self.assertIn("Stop on the pre-alarm reminder skips only the upcoming ring", main)
         self.assertIn('"Stop"', alarm)
         self.assertNotIn("Turn off this repeating alarm", alarm)
         self.assertNotIn('"Turn off",AlarmActionReceiver.pending(this,AlarmActionReceiver.ACTION_DISABLE', service)
@@ -376,7 +381,8 @@ class UserFeedbackRegressionContracts(unittest.TestCase):
         self.assertIn("AlarmActionReceiver.dismiss(this,id)", alarm)
         self.assertNotIn("setVolumeControlStream", alarm)
         self.assertNotIn("KEYCODE_POWER", alarm)
-        self.assertIn('"Turn off alarm"', read("PreAlarmReceiver.java"))
+        self.assertIn('"Stop"', read("PreAlarmReceiver.java"))
+        self.assertNotIn('"Turn off alarm"', read("PreAlarmReceiver.java"))
 
     def test_settings_option_rerender_restores_scroll_position(self):
         main = read("MainActivity.java")
@@ -450,7 +456,7 @@ class UserFeedbackRegressionContracts(unittest.TestCase):
         math = read("TimeMath.java")
         self.assertIn("SystemClock.elapsedRealtime()", main)
         self.assertIn("TimeMath.stopwatchElapsed", main)
-        self.assertIn("tab==3&&swRunning()", main)
+        self.assertIn("tab==2&&timerSubTab==1&&swRunning()", main)
         self.assertIn("?100L:16L", main)
         self.assertIn("TimeMath.formatHundredths(ms)", main)
         self.assertIn("removeCallbacks(ticker);handler.post(ticker)", main)
@@ -497,7 +503,8 @@ class UserFeedbackRegressionContracts(unittest.TestCase):
         self.assertIn('if(DataStore.showRingingSnoozeAction(this))', service)
         self.assertIn('TextView stop=action("Stop"', alarm)
         self.assertIn('DataStore.log(c,"Alarm","Stopped",label)', read("AlarmActionReceiver.java"))
-        self.assertIn('"Turn off alarm"', read("PreAlarmReceiver.java"))
+        self.assertIn('"Stop"', read("PreAlarmReceiver.java"))
+        self.assertNotIn('"Turn off alarm"', read("PreAlarmReceiver.java"))
 
     def test_volume_up_and_down_have_independent_snooze_stop_preferences(self):
         store = read("DataStore.java")
@@ -614,8 +621,9 @@ class AndroidPresentationFitContracts(unittest.TestCase):
     def test_bottom_nav_and_settings_chips_fit_without_dead_space(self):
         main = read('MainActivity.java')
         nav = main.split('private void buildNav(){', 1)[1].split('private void sectionTitle(', 1)[0]
-        self.assertNotIn('Math.max(20,(screen-item)/2)', nav)
-        self.assertIn('rail.setFillViewport(true)', nav)
+        self.assertIn('bar.setElevation(dp(8))', nav)
+        self.assertIn('rail.setFillViewport(false)', nav)
+        self.assertIn('int sidePad=Math.max(dp(12),(barWidthPx-itemPx)/2)', nav)
         self.assertIn('activeSlot[0]', nav)
         settings_page = main.split('private void renderSettingsPage(){', 1)[1].split('private TextView settingsNavItem(', 1)[0]
         self.assertIn('activeChip[0]', settings_page)
@@ -644,6 +652,36 @@ class AndroidPresentationFitContracts(unittest.TestCase):
         self.assertNotIn('"Dismiss"', rem)
         self.assertIn('formatTimeUntil(', main)
         self.assertIn('announceNextAlarm(', main)
+
+
+    def test_merged_tabs_support_manual_switch_and_horizontal_swipe(self):
+        main = read('MainActivity.java')
+        scroller = read('AliveScrollView.java')
+        self.assertIn('buildMergedSubTabs("Reminders","Routines"', main)
+        self.assertIn('buildMergedSubTabs("Timer","Stopwatch"', main)
+        self.assertIn('setHorizontalSwipeListener(', main)
+        self.assertIn('interface HorizontalSwipeListener', scroller)
+
+    def test_manual_alarm_skip_next_and_specific_date_without_disabling(self):
+        main = read('MainActivity.java')
+        actions = read('AlarmActionReceiver.java')
+        store = read('DataStore.java')
+        self.assertIn('pillButton("Skip next"', main)
+        self.assertIn('pillButton("Skip date…"', main)
+        self.assertIn('manageSkippedDates(', main)
+        self.assertIn('static boolean skipDate(Context c,long id,String dateKey)', actions)
+        self.assertIn('static boolean unskipDate(Context c,long id,String dateKey)', actions)
+        self.assertIn('static JSONArray activeSkippedDates(', store)
+
+    def test_toasts_replace_previous_message_instead_of_stacking(self):
+        helper = read('ToastHelper.java')
+        main = read('MainActivity.java')
+        catalog = read('WidgetCatalogActivity.java')
+        self.assertIn('activeToast.cancel()', helper)
+        self.assertIn('ToastHelper.show(this,s)', main)
+        self.assertIn('ToastHelper.show(this,', catalog)
+        self.assertNotIn('Toast.makeText(', main)
+        self.assertNotIn('Toast.makeText(', catalog)
 
 if __name__ == "__main__":
     unittest.main()

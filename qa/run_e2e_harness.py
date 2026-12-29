@@ -174,10 +174,10 @@ def main():
         root, node = wait_for_text("Your shortcuts")
         if node is None:
             raise AssertionError("Clock home screen did not render 'Your shortcuts'")
-        for tab_name in ("Clock", "Reminders", "Timer", "Stopwatch", "Routines", "Usage"):
+        for tab_name in ("Clock", "Reminders", "Timer"):
             if find_node(root, text=tab_name, contains=False) is None:
-                raise AssertionError(f"Bottom nav missing tab '{tab_name}'")
-        return "Clock hero, shortcuts, and all 6 bottom navigation tabs verified."
+                raise AssertionError(f"Floating bottom nav missing tab '{tab_name}'")
+        return "Clock hero, shortcuts, and floating centered-Clock bottom bar verified."
 
     def tc_alarm_editor():
         start_tab("clock")
@@ -208,7 +208,9 @@ def main():
         root, done_btn = wait_for_text("Done", contains=False)
         if done_btn is None:
             raise AssertionError("Saved reminder card missing standardized 'Done' action button")
-        return "Created reminder and verified standardized 'Done' action label."
+        if find_node(root, text="Routines", contains=False) is None:
+            raise AssertionError("Merged Reminders screen missing 'Routines' sub-tab")
+        return "Created reminder, verified 'Done' label and merged Routines sub-tab."
 
     def tc_timer_flow():
         start_tab("timer")
@@ -218,7 +220,9 @@ def main():
         preset = find_node(root, text="5m", contains=False)
         if preset is not None:
             tap_node(preset)
-        return "Timer display, quick presets, and primary action verified."
+        if find_node(root, text="Stopwatch", contains=False) is None:
+            raise AssertionError("Merged Timer screen missing 'Stopwatch' sub-tab")
+        return "Merged Timer/Stopwatch tab, presets, and primary action verified."
 
     def tc_stopwatch_flow():
         start_tab("stopwatch")
