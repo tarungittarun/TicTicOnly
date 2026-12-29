@@ -170,7 +170,7 @@ class NewFeatureContracts(unittest.TestCase):
         main = read("MainActivity.java")
         screen = main[main.index("private void buildReminders"):main.index("private String timeAt")]
         self.assertEqual(screen.count('"＋  Add reminder"'), 1)
-        self.assertIn('pillButton("Dismiss"', screen)
+        self.assertIn('pillButton("Done"', screen)
         self.assertIn('c.setOnClickListener(v->showReminderEditor(reminder))', screen)
         self.assertNotIn('pillButton("Edit"', screen)
         self.assertNotIn('emptyState(', screen)
@@ -589,10 +589,61 @@ class UserFeedbackRegressionContracts(unittest.TestCase):
     def test_about_version_matches_release_version(self):
         main = read("MainActivity.java")
         gradle = (ROOT / "app/build.gradle").read_text()
-        self.assertIn("versionName '1.11.2'", gradle)
-        self.assertIn("versionCode 23", gradle)
-        self.assertIn("TicTic · version 1.11.2", main)
+        self.assertIn("versionName '1.11.3'", gradle)
+        self.assertIn("versionCode 24", gradle)
+        self.assertIn("TicTic · version 1.11.3", main)
 
+
+
+
+class AndroidPresentationFitContracts(unittest.TestCase):
+    def test_main_activity_preserves_state_and_handles_system_insets(self):
+        main = read('MainActivity.java')
+        self.assertIn('onSaveInstanceState(Bundle out)', main)
+        self.assertIn('applySystemBarInsets(root)', main)
+        self.assertIn('WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()', main)
+
+    def test_dropdowns_use_themed_popup_mode_across_app_and_studio(self):
+        main = read('MainActivity.java')
+        studio = read('WidgetConfigActivity.java')
+        for src in (main, studio):
+            self.assertIn('Spinner.MODE_DROPDOWN', src)
+            self.assertIn('setPopupBackgroundDrawable', src)
+            self.assertIn('TextUtils.TruncateAt.END', src)
+
+    def test_bottom_nav_and_settings_chips_fit_without_dead_space(self):
+        main = read('MainActivity.java')
+        nav = main.split('private void buildNav(){', 1)[1].split('private void sectionTitle(', 1)[0]
+        self.assertNotIn('Math.max(20,(screen-item)/2)', nav)
+        self.assertIn('rail.setFillViewport(true)', nav)
+        self.assertIn('activeSlot[0]', nav)
+        settings_page = main.split('private void renderSettingsPage(){', 1)[1].split('private TextView settingsNavItem(', 1)[0]
+        self.assertIn('activeChip[0]', settings_page)
+        self.assertIn('lp(138,-1)', settings_page)
+
+    def test_catalog_alarm_and_scroller_protect_contrast_and_gestures(self):
+        catalog = read('WidgetCatalogActivity.java')
+        alarm = read('AlarmActivity.java')
+        scroller = read('AliveScrollView.java')
+        manifest = (ROOT / 'app/src/main/AndroidManifest.xml').read_text(encoding='utf-8')
+        self.assertIn('isDarkColor(', catalog)
+        self.assertIn('new ScrollView(this)', alarm)
+        self.assertIn('onInterceptTouchEvent', scroller)
+        self.assertIn('ANIMATOR_DURATION_SCALE', scroller)
+        self.assertIn('android:windowSoftInputMode="adjustResize"', manifest)
+
+    def test_terminology_is_consistent_across_alarms_reminders_and_dialogs(self):
+        main = read('MainActivity.java')
+        pre = read('PreAlarmReceiver.java')
+        rem = read('ReminderReceiver.java')
+        alarm = read('AlarmActivity.java')
+        self.assertIn('"Stop"', alarm)
+        self.assertIn('"Done"', rem)
+        self.assertIn('"Hide notice"', pre)
+        self.assertNotIn('"Dismiss"', pre)
+        self.assertNotIn('"Dismiss"', rem)
+        self.assertIn('formatTimeUntil(', main)
+        self.assertIn('announceNextAlarm(', main)
 
 if __name__ == "__main__":
     unittest.main()
