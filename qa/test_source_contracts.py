@@ -596,9 +596,9 @@ class UserFeedbackRegressionContracts(unittest.TestCase):
     def test_about_version_matches_release_version(self):
         main = read("MainActivity.java")
         gradle = (ROOT / "app/build.gradle").read_text()
-        self.assertIn("versionName '1.12.0'", gradle)
-        self.assertIn("versionCode 25", gradle)
-        self.assertIn("TicTic · version 1.12.0", main)
+        self.assertIn("versionName '1.12.1'", gradle)
+        self.assertIn("versionCode 26", gradle)
+        self.assertIn("TicTic · version 1.12.1", main)
 
 
 
