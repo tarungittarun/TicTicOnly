@@ -2,6 +2,8 @@ name: Android UI E2E and PDF Report
 
 on:
   workflow_dispatch:
+  push:
+    branches: [master]
 #  pull_request:
 #    branches: [master, main]
 #  schedule:
