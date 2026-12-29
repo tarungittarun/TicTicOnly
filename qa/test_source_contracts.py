@@ -89,8 +89,10 @@ class AlarmContracts(unittest.TestCase):
 
     def test_custom_reminder_editor_is_always_available_for_custom_value(self):
         main = read("MainActivity.java")
-        self.assertIn('"Edit custom minutes"', main)
-        self.assertIn('"Set custom minutes…"', main)
+        self.assertIn('"Custom (HH:mm)…"', main)
+        self.assertIn('showCustomLeadTimePicker(', main)
+        self.assertIn('formatLeadHhMm(', main)
+        self.assertIn('if(position==5){openCustomLeadPicker.run();}', main)
         self.assertIn('customLeadSelected[0]?customLead[0]:leadValues[leadPos]', main)
 
 
@@ -596,9 +598,9 @@ class UserFeedbackRegressionContracts(unittest.TestCase):
     def test_about_version_matches_release_version(self):
         main = read("MainActivity.java")
         gradle = (ROOT / "app/build.gradle").read_text()
-        self.assertIn("versionName '1.12.1'", gradle)
-        self.assertIn("versionCode 26", gradle)
-        self.assertIn("TicTic · version 1.12.1", main)
+        self.assertIn("versionName '1.13.0'", gradle)
+        self.assertIn("versionCode 27", gradle)
+        self.assertIn("TicTic · version 1.13.0", main)
 
 
 
@@ -634,7 +636,7 @@ class AndroidPresentationFitContracts(unittest.TestCase):
         alarm = read('AlarmActivity.java')
         scroller = read('AliveScrollView.java')
         manifest = (ROOT / 'app/src/main/AndroidManifest.xml').read_text(encoding='utf-8')
-        self.assertIn('isDarkColor(', catalog)
+        self.assertIn('WidgetArtRenderer.isDarkArt(', catalog)
         self.assertIn('new ScrollView(this)', alarm)
         self.assertIn('onInterceptTouchEvent', scroller)
         self.assertIn('ANIMATOR_DURATION_SCALE', scroller)
@@ -682,6 +684,23 @@ class AndroidPresentationFitContracts(unittest.TestCase):
         self.assertIn('ToastHelper.show(this,', catalog)
         self.assertNotIn('Toast.makeText(', main)
         self.assertNotIn('Toast.makeText(', catalog)
+
+    def test_alarm_fab_bottom_right_above_bottom_bar_and_no_inline_add(self):
+        main = read("MainActivity.java")
+        self.assertIn('alarmFab.setContentDescription("Add alarm")', main)
+        self.assertIn('Gravity.BOTTOM|Gravity.END', main)
+        self.assertNotIn('label("＋  Add",13,accent,true)', main)
+
+    def test_redesigned_dual_tone_nav_icons_and_creative_widget_art(self):
+        icons = read("TicIconView.java")
+        art = read("WidgetArtRenderer.java")
+        engine = read("WidgetEngine.java")
+        catalog = read("WidgetCatalogActivity.java")
+        self.assertIn('prepSoftFill(', icons)
+        self.assertIn('drawSignatureArt(', art)
+        self.assertIn('WidgetArtRenderer.renderBackdrop(', engine)
+        self.assertIn('WidgetArtRenderer.renderBackdrop(', catalog)
+
 
 if __name__ == "__main__":
     unittest.main()
